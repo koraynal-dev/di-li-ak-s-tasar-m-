@@ -1,0 +1,2666 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GearShaper Pro — Vargel Çakısı Tasarım & Kinematik Kontrol</title>
+
+  <!-- iOS Safari Home-Screen Web App Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GearShaper Pro" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="description" content="Pinyon tipi vargel (gear shaping) çakısı tasarım, kinematik girişim kontrolü ve involüt profil simülasyonu." />
+
+  <!-- Initial SVG Apple Touch Icon & Web Manifest (Upgraded to high-res PNG via Canvas on load) -->
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230f172a'/%3E%3Ccircle cx='90' cy='90' r='62' fill='none' stroke='%23f59e0b' stroke-width='10' stroke-dasharray='16 8'/%3E%3Ccircle cx='90' cy='90' r='42' fill='none' stroke='%2338bdf8' stroke-width='5'/%3E%3Ccircle cx='90' cy='90' r='16' fill='%23f59e0b'/%3E%3C/svg%3E" />
+  <link id="app-manifest" rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22GearShaper%20Pro%22%2C%22short_name%22%3A%22GearShaper%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230b1120%22%2C%22theme_color%22%3A%22%230b1120%22%7D" />
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            card: '#111827',
+            slate: {
+              850: '#151e32',
+              925: '#0b1120',
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Industrial Dark-Slate Base & iOS Safe Area Support */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #0b1120;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: none;
+      padding-top: var(--sat);
+      padding-bottom: calc(80px + var(--sab));
+    }
+
+    .font-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom Precision Inputs (44px+ touch target height) */
+    input[type="number"], input[type="text"], select {
+      background-color: #0f172a;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      border-radius: 0.75rem;
+      min-height: 44px;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="number"]:focus, input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    /* Tactile Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1e293b;
+      height: 10px;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 3px solid #0b1120;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+    }
+
+    input[type="range"].slider-emerald::-webkit-slider-thumb {
+      background: #10b981;
+    }
+
+    /* Smooth Tab Transitions */
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Hide scrollbar on horizontal preset strips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Sticky Top App Header -->
+  <header class="sticky top-0 z-30 bg-slate-925/95 backdrop-blur-md border-b border-slate-800/90 px-4 py-3">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- Precision Cutter SVG Emblem -->
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500/20 to-slate-800 border border-amber-500/40 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">GearShaper Pro</h1>
+            <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">DIN 1829</span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">Vargel Çakısı Tasarım & Kinematik Kontrol</p>
+        </div>
+      </div>
+
+      <!-- iOS Install Guide Trigger -->
+      <button onclick="openIosModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-semibold text-sky-400 transition shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+          <polyline points="16 6 12 2 8 6" />
+          <line x1="12" y1="2" x2="12" y2="15" />
+        </svg>
+        <span>iOS Kurulum</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="max-w-3xl mx-auto px-3.5 pt-3.5 space-y-4">
+
+    <!-- Quick Presets & Overall Status Banner -->
+    <section class="bg-card/95 border border-slate-800 rounded-2xl p-3 space-y-2.5 shadow-lg">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Hızlı Senaryo & Simülasyon</span>
+        <span id="global-status-pill" class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+          KİNEMATİK UYGUN
+        </span>
+      </div>
+
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <button onclick="applyPreset('optimal')" id="btn-preset-optimal" class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 active:scale-95 transition whitespace-nowrap">
+          Optimal Asal (Z31 ★)
+        </button>
+        <button onclick="applyPreset('alt29')" id="btn-preset-alt29" class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-sky-300 border border-slate-700 hover:border-sky-500/50 active:scale-95 transition whitespace-nowrap">
+          Dengeli Asal (Z29 ★)
+        </button>
+        <button onclick="openAuditModal()" id="btn-open-audit" class="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/45 hover:bg-amber-500/25 active:scale-95 transition whitespace-nowrap flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M9 11l3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg>
+          <span>Mevcut Takımı Denetle</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 1: TASARIM (Bounded z0 & da0 Control + Live Results)
+         ========================================================= -->
+    <section id="tab-tasarim" class="tab-panel active space-y-4">
+
+      <!-- ZERO-DEFECT PRODUCTION SHIELD BANNER -->
+      <div id="production-shield-card" class="bg-emerald-950/35 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="shield-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="shield-title" class="text-xs font-bold text-emerald-300">Üretim Hata Kalkanı: 8/8 Kriter Sağlandı (Sıfır Hata Penceresi)</span>
+          </div>
+          <span id="shield-tag" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">ÜRETİME UYGUN</span>
+        </div>
+        <p id="shield-summary" class="text-[11px] text-slate-300 leading-relaxed">
+          Tam diş dibi erişimi (df2_cut ≥ df2_req), diş başında artılık olmaması (dc0,tip &gt; dFf0), uç kalınlığı (sa0 ≥ k_sa·m) ve boşluk açıları kilitlidir.
+        </p>
+      </div>
+
+      <!-- PROMINENT BOUNDED z0 & da0 INTERACTIVE CONTROL CARD -->
+      <div class="bg-card border border-sky-500/35 rounded-2xl p-4 space-y-4 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+              Çakı Diş Sayısı (z0) ve Diş Üstü Çapı (da0) Tasarım Kontrolü
+            </h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">Tam kök derinliği, aktif profil ulaşımı ve uç kalınlığı korumalı pencere</p>
+          </div>
+
+          <div id="badge-guard-active" class="min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span id="lbl-guard-active">Sınır Koruması: AKTİF (sa0 ≥ 1.40 mm)</span>
+          </div>
+        </div>
+
+        <!-- INLINE GUARDRAIL FEEDBACK BANNER -->
+        <div id="guardrail-inline-banner" class="hidden rounded-xl border border-amber-500/45 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-200 flex items-start gap-2">
+          <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span id="guardrail-inline-text" class="leading-snug font-medium"></span>
+        </div>
+
+        <!-- LIVE TIP THICKNESS (sa0) & CUTTER PROPORTION (ha0*) GAUGES -->
+        <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-white">Diş Ucu Kalınlığı (sa0) & Çakı Diş Oranı (ha0*)</span>
+            <span id="badge-sa0-threshold" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+              Min Sınır: ≥ 1.40 mm (0.20·m)
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- New Cutter sa0 Gauge -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] text-slate-400 font-medium">Yeni Çakı (da0,max)</span>
+                <span id="gauge-sa0-new-badge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">GÜVENLİ</span>
+              </div>
+              <div class="flex items-baseline justify-between">
+                <span id="gauge-sa0-new-val" class="font-num text-sm font-bold text-amber-300">1.52 mm</span>
+                <span id="gauge-sa0-new-ratio" class="font-num text-[11px] text-slate-400">0.217·m</span>
+              </div>
+              <div class="relative h-2.5 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                <div id="bar-sa0-new" class="h-full bg-emerald-400 rounded-full transition-all duration-150" style="width: 72%;"></div>
+              </div>
+            </div>
+
+            <!-- Reground Cutter sa0 Gauge -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] text-slate-400 font-medium">Bilenmiş Çakı (da0,min)</span>
+                <span id="gauge-sa0-worn-badge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">GÜVENLİ</span>
+              </div>
+              <div class="flex items-baseline justify-between">
+                <span id="gauge-sa0-worn-val" class="font-num text-sm font-bold text-sky-300">1.92 mm</span>
+                <span id="gauge-sa0-worn-ratio" class="font-num text-[11px] text-slate-400">0.274·m</span>
+              </div>
+              <div class="relative h-2.5 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                <div id="bar-sa0-worn" class="h-full bg-sky-400 rounded-full transition-all duration-150" style="width: 82%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Adjustable Minimum Tip Thickness Factor k_sa & Cutter Addendum Proportion ha0* -->
+          <div class="pt-2 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <label for="inp-kSa" class="text-[11px] text-slate-300 font-medium">Min. Uç Katsayısı (k_sa):</label>
+                <span id="lbl-kSa-mm" class="font-num text-[11px] font-bold text-amber-300">0.20·m = 1.40 mm</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="range" id="slider-kSa" min="0.18" max="0.35" step="0.01" value="0.20" oninput="onUserKsaSlider()" class="flex-1" />
+                <input type="number" id="inp-kSa" min="0.18" max="0.35" step="0.01" value="0.20" onchange="onUserKsaInput()" onblur="onUserKsaInput()" onkeydown="handleEnterClamp(event, onUserKsaInput)" class="w-20 text-center text-xs font-bold py-1.5 px-2 min-h-[40px]" />
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <label for="inp-ha0Star" class="text-[11px] text-slate-300 font-medium">Çakı Diş Üstü Oranı (ha0*):</label>
+                <span id="lbl-ha0Star-mm" class="font-num text-[11px] font-bold text-sky-300">1.30·m = 9.10 mm</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="range" id="slider-ha0Star" min="1.20" max="1.45" step="0.01" value="1.30" oninput="onUserHa0StarSlider()" class="flex-1 slider-emerald" />
+                <input type="number" id="inp-ha0Star" min="1.20" max="1.45" step="0.01" value="1.30" onchange="onUserHa0StarInput()" onblur="onUserHa0StarInput()" onkeydown="handleEnterClamp(event, onUserHa0StarInput)" class="w-20 text-center text-xs font-bold py-1.5 px-2 min-h-[40px]" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1A. BOUNDED z0 (CUTTER TEETH) CONTROL -->
+        <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="inp-z0" class="text-xs font-bold text-white">Çakı Diş Sayısı (z0)</label>
+            <span id="badge-z0-range" class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/35">
+              İzin Verilen Aralık: z0 = 12 ... 32
+            </span>
+          </div>
+
+          <!-- Stepper (-1 / +1) + Direct Number Input -->
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="stepZ0(-1)" aria-label="z0 Azalt" class="min-w-[48px] min-h-[46px] rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono font-bold text-base flex items-center justify-center transition">
+              -1
+            </button>
+            <div class="relative flex-1">
+              <input type="number" id="inp-z0" step="1" value="31" onchange="onUserZ0Input()" onblur="onUserZ0Input()" onkeydown="handleEnterClamp(event, onUserZ0Input)" class="w-full text-center text-base font-bold py-2 px-3 border-sky-500/50" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">diş</span>
+            </div>
+            <button type="button" onclick="stepZ0(1)" aria-label="z0 Artır" class="min-w-[48px] min-h-[46px] rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono font-bold text-base flex items-center justify-center transition">
+              +1
+            </button>
+          </div>
+
+          <!-- Interactive Range Slider for z0 -->
+          <div class="space-y-1">
+            <input type="range" id="slider-z0" min="12" max="32" step="1" value="31" oninput="onUserZ0Slider()" class="w-full" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-400">
+              <span id="lbl-z0-min">Alt: 12 (Alt kesme / rijitlik)</span>
+              <span id="lbl-z0-coprime" class="text-amber-300 font-semibold">★ Asal (Hunting Tooth)</span>
+              <span id="lbl-z0-max">Üst: 32 (Δz girişim sınırı)</span>
+            </div>
+          </div>
+
+          <!-- Horizontal Scrollable Quick-Select Chips for Valid z0 Integers -->
+          <div id="z0-chips-strip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+            <!-- Chips dynamically rendered -->
+          </div>
+        </div>
+
+        <!-- 1B. BOUNDED da0_max (NEW CUTTER TIP DIAMETER) CONTROL -->
+        <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="inp-da0max" class="text-xs font-bold text-white">Yeni Çakı Diş Üstü Çapı (da0,max)</label>
+            <span id="badge-da0-range" class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+              İzin Verilen Aralık: 227.50 ... 231.70 mm
+            </span>
+          </div>
+
+          <!-- Visual Range Gauge Bar showing Green Safe Window -->
+          <div class="space-y-1.5">
+            <div class="relative h-4 w-full bg-slate-900 rounded-full border border-slate-800 overflow-hidden">
+              <!-- Safe Green Window -->
+              <div id="gauge-safe-zone" class="absolute top-0 bottom-0 bg-emerald-500/30 border-x-2 border-emerald-400" style="left: 15%; width: 70%;"></div>
+              <!-- Worn da0_min marker -->
+              <div id="gauge-worn-marker" class="absolute top-0 bottom-0 w-1 bg-sky-400" style="left: 35%;" title="da0,min"></div>
+              <!-- New da0_max marker -->
+              <div id="gauge-new-marker" class="absolute top-0 bottom-0 w-1.5 bg-amber-400 shadow" style="left: 55%;" title="da0,max"></div>
+            </div>
+            <div class="flex justify-between gap-2 text-[10px] text-slate-400">
+              <span class="text-emerald-400 font-medium">Alt Sınır: Kök erişimi / αw ≥ 6°</span>
+              <span class="text-amber-300 font-medium text-right">Üst Sınır: sa0 ≥ k_sa·m (Uç kalınlığı)</span>
+            </div>
+          </div>
+
+          <!-- Stepper (-0.1 / +0.1 mm) + Direct Number Input -->
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="stepDa0Max(-0.1)" aria-label="da0 Azalt" class="min-w-[54px] min-h-[46px] rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono font-bold text-sm flex items-center justify-center transition">
+              -0.1
+            </button>
+            <div class="relative flex-1">
+              <input type="number" id="inp-da0max" step="0.02" value="229.60" onchange="onUserDa0MaxInput()" onblur="onUserDa0MaxInput()" onkeydown="handleEnterClamp(event, onUserDa0MaxInput)" class="w-full text-center text-base font-bold py-2 px-3 border-emerald-500/50" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400 pointer-events-none">mm</span>
+            </div>
+            <button type="button" onclick="stepDa0Max(0.1)" aria-label="da0 Artır" class="min-w-[54px] min-h-[46px] rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-mono font-bold text-sm flex items-center justify-center transition">
+              +0.1
+            </button>
+          </div>
+
+          <!-- Interactive Range Slider for da0_max -->
+          <input type="range" id="slider-da0max" min="227.50" max="231.70" step="0.02" value="229.60" oninput="onUserDa0MaxSlider()" class="w-full slider-emerald" />
+        </div>
+
+        <!-- 1C. RESHARPENING / MINIMUM TIP DIAMETER (da0_min & delta_b) CONTROL -->
+        <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-white">Bileme Sınırı (da0,min) & Bileme Ömrü (Δb)</span>
+            <span id="badge-deltab-live" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              Δb = 5.71 mm (x0: -0.250 → -0.336)
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="inp-da0min" class="block text-[11px] text-slate-400 mb-1">Bilenmiş Min. Çap <span class="text-slate-500">da0,min (mm)</span></label>
+              <input type="number" id="inp-da0min" step="0.02" value="228.40" onchange="onUserDa0MinInput()" onblur="onUserDa0MinInput()" onkeydown="handleEnterClamp(event, onUserDa0MinInput)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label for="inp-deltab" class="block text-[11px] text-slate-400 mb-1">Bileme Kalınlığı <span class="text-slate-500">Δb (mm)</span></label>
+              <input type="number" id="inp-deltab" step="0.1" value="5.71" onchange="onUserDeltaBInput()" onblur="onUserDeltaBInput()" onkeydown="handleEnterClamp(event, onUserDeltaBInput)" class="w-full px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <input type="range" id="slider-da0min" min="227.50" max="229.60" step="0.02" value="228.40" oninput="onUserDa0MinSlider()" class="w-full" />
+        </div>
+
+        <!-- 1D. LIVE DERIVED OUTPUT CARDS RIGHT UNDERNEATH -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <div class="text-[10px] text-slate-400 uppercase">Türetilen Kaydırma (x0)</div>
+            <div id="live-x0-range" class="font-num text-xs sm:text-sm font-bold text-amber-400 mt-1">-0.193 → -0.264</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">Yeni → Bilenmiş</div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <div class="text-[10px] text-slate-400 uppercase">Eksen Mesafesi (aw)</div>
+            <div id="live-aw-range" class="font-num text-xs sm:text-sm font-bold text-sky-400 mt-1">44.36 → 44.91 mm</div>
+            <div id="live-alphaw" class="text-[10px] text-slate-500 mt-0.5">αw = 21.74° → 23.36°</div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <div class="text-[10px] text-slate-400 uppercase">Kesilen Diş Dibi (df2,cut)</div>
+            <div id="live-df2cut" class="font-num text-xs sm:text-sm font-bold text-emerald-400 mt-1">322.32 mm</div>
+            <div id="live-df2req-sub" class="text-[10px] text-slate-500 mt-0.5">Hedef: 321.950 mm</div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <div class="text-[10px] text-slate-400 uppercase">Diş Başı Profil Payı</div>
+            <div id="live-tipreach" class="font-num text-xs sm:text-sm font-bold text-emerald-300 mt-1">+8.42 mm</div>
+            <div id="live-tipreach-sub" class="text-[10px] text-slate-500 mt-0.5">dc0,tip &gt; dFf0 (Artılık Yok)</div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <div class="text-[10px] text-slate-400 uppercase">Pim Üzeri Ölçü (MdK)</div>
+            <div id="live-mdk" class="font-num text-xs sm:text-sm font-bold text-sky-300 mt-1">233.680 mm</div>
+            <div id="live-s0-sub" class="text-[10px] text-slate-500 mt-0.5">s0 = 9.736 mm</div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <div class="text-[10px] text-slate-400 uppercase">Yanak Profil Açısı (αg0)</div>
+            <div id="live-alphag0" class="font-num text-xs sm:text-sm font-bold text-amber-300 mt-1">24° 29' 00"</div>
+            <div id="live-alphas0-sub" class="text-[10px] text-slate-500 mt-0.5">αs0 = 2° 48' 38"</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible / Organized Workpiece & Cutter Geometry Parameters -->
+      <details class="bg-card border border-slate-800 rounded-2xl shadow-md group" open>
+        <summary class="list-none cursor-pointer p-4 flex items-center justify-between select-none min-h-[52px]">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <h2 class="text-sm font-bold text-white">İş Parçası & Takım Referans Parametreleri</h2>
+          </div>
+          <span class="text-xs font-mono text-slate-400 group-open:rotate-180 transition-transform">▼</span>
+        </summary>
+
+        <div class="px-4 pb-4 pt-1 space-y-4 border-t border-slate-800/80">
+          <div class="flex items-center justify-between pt-2">
+            <span class="text-xs font-semibold text-slate-300">Dişli Tipi & Konstrüksiyon</span>
+            <select id="inp-gearType" onchange="onWorkpieceChanged()" class="text-xs font-sans font-semibold px-3 py-1.5">
+              <option value="internal" selected>İç Düz Dişli (Internal)</option>
+              <option value="external">Dış Düz Dişli (External)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Modül <span class="text-slate-500">m (mm)</span></label>
+              <input type="number" id="inp-m" step="0.001" value="7.000" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">İş Diş Sayısı <span class="text-slate-500">z2</span></label>
+              <input type="number" id="inp-z2" step="1" value="44" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Kavrama Açısı <span class="text-slate-500">αn (°)</span></label>
+              <input type="number" id="inp-alphaN" step="0.1" value="25" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Profil Kaydırma <span class="text-slate-500">x2</span></label>
+              <input type="number" id="inp-x2" step="0.0001" value="-0.3850" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">İş Diş Üstü <span class="text-slate-500">da2 (mm)</span></label>
+              <input type="number" id="inp-da2" step="0.001" value="298.950" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Diş Yüksekliği <span class="text-slate-500">hr (mm)</span></label>
+              <input type="number" id="inp-hr" step="0.001" value="11.500" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Yüz Genişliği <span class="text-slate-500">F (mm)</span></label>
+              <input type="number" id="inp-F" step="0.1" value="113.4" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Taşlama Payı <span class="text-slate-500">q (mm)</span></label>
+              <input type="number" id="inp-q" step="0.01" value="0.15" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Ek Taş Kaçırma <span class="text-slate-500">Δpr (mm)</span></label>
+              <input type="number" id="inp-dpr" step="0.01" value="0.04" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Protuberans Boy <span class="text-slate-500">hpr0 (mm)</span></label>
+              <input type="number" id="inp-hpr0" step="0.05" value="2.60" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Talaş Açısı <span class="text-slate-500">γ (°)</span></label>
+              <input type="number" id="inp-gamma" step="0.1" value="5.0" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Tepe Boşluk <span class="text-slate-500">αk (°)</span></label>
+              <input type="number" id="inp-alphaK" step="0.1" value="6.0" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Bağlama Deliği <span class="text-slate-500">dB (mm)</span></label>
+              <input type="number" id="inp-dB" step="0.05" value="44.45" onchange="onWorkpieceChanged()" onblur="onWorkpieceChanged()" onkeydown="handleEnterClamp(event, onWorkpieceChanged)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Ölçü Pimi <span class="text-slate-500">Dm0 (mm)</span></label>
+              <input type="number" id="inp-Dm0" step="0.1" value="12.000" onchange="recalculateAll()" onblur="recalculateAll()" onkeydown="handleEnterClamp(event, recalculateAll)" class="w-full px-3 py-2 text-sm" />
+            </div>
+            <div class="col-span-2 sm:col-span-1 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 flex flex-col justify-center">
+              <span class="text-[10px] text-slate-400">Hedef Diş Dibi (df2,req)</span>
+              <span id="disp-df2-req" class="font-num text-xs sm:text-sm font-bold text-sky-400">321.950 mm</span>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Full Comparison Results Table -->
+      <div class="bg-card border border-slate-800 rounded-2xl overflow-hidden shadow-md">
+        <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-850">
+          <h2 class="text-sm font-bold text-white">Detaylı Boyut & Bileme Ömrü Tablosu</h2>
+          <span id="badge-sharpen-life" class="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            Ömür Δb: 0.00 mm
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-950/80 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                <th class="py-2.5 px-3 font-semibold">Parametre</th>
+                <th class="py-2.5 px-3 font-semibold text-amber-400 text-right">Yeni (da0_max)</th>
+                <th class="py-2.5 px-3 font-semibold text-sky-400 text-right">Bilenmiş (da0_min)</th>
+              </tr>
+            </thead>
+            <tbody id="results-tbody" class="divide-y divide-slate-800/70 text-xs">
+              <!-- Populated dynamically via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =========================================================
+         TAB 2: KİNEMATİK KONTROL (Interference & Diagnostics)
+         ========================================================= -->
+    <section id="tab-kinematik" class="tab-panel space-y-3">
+      <div class="bg-card border border-slate-800 rounded-2xl p-4">
+        <h2 class="text-sm font-bold text-white">Kinematik Girişim & İmalat Uygunluk Analizi</h2>
+        <p class="text-xs text-slate-400 mt-1">
+          Seçilen çakı geometrisinin yeni (<span class="font-mono text-amber-400">da0_max</span>) ve bilenmiş (<span class="font-mono text-sky-400">da0_min</span>) sınırları için 6 kritik mühendislik doğrulaması:
+        </p>
+      </div>
+
+      <div id="diagnostics-container" class="space-y-3">
+        <!-- Diagnostic Cards Injected by JS -->
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 3: PROFİL SİMÜLASYONU (Interactive Involute Canvas)
+         ========================================================= -->
+    <section id="tab-simulasyon" class="tab-panel space-y-3">
+      <div class="bg-card border border-slate-800 rounded-2xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white">İnvolüt Kavrama & İzin Verilen da0 Zarfı</h2>
+            <p class="text-[11px] text-slate-400">Gerçek çalışma eksen mesafesinde (aw) kesici-iş parçası teması</p>
+          </div>
+
+          <!-- New vs Worn Toggle -->
+          <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800">
+            <button id="sim-state-new" onclick="setSimState('new')" class="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition">
+              Yeni (da0_max)
+            </button>
+            <button id="sim-state-worn" onclick="setSimState('worn')" class="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+              Bilenmiş (da0_min)
+            </button>
+          </div>
+        </div>
+
+        <!-- Responsive Canvas Container -->
+        <div id="canvas-wrapper" class="relative w-full h-[350px] sm:h-[410px] bg-slate-950 rounded-xl border border-slate-800 overflow-hidden touch-none">
+          <canvas id="gearCanvas" class="w-full h-full block"></canvas>
+
+          <!-- Canvas HUD Overlay -->
+          <div class="absolute top-2.5 left-2.5 bg-slate-950/85 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] font-mono space-y-0.5 pointer-events-none">
+            <div class="text-slate-300">aw: <span id="hud-aw" class="text-amber-400 font-bold">60.990 mm</span></div>
+            <div class="text-slate-300">da0: <span id="hud-da0" class="text-sky-400 font-bold">200.26 mm</span></div>
+            <div class="text-slate-300">İzinli Band: <span id="hud-band" class="text-emerald-400 font-bold">199.90..203.80</span></div>
+            <div id="hud-root-status" class="text-emerald-400 font-semibold">Kök Erişimi: TAM</div>
+          </div>
+
+          <!-- Color Legend -->
+          <div class="absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-950/85 backdrop-blur-sm border border-slate-800 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300 pointer-events-none">
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block"></i> Vargel Çakısı</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-sky-400 inline-block"></i> İş Parçası</span>
+            <span class="flex items-center gap-1"><i class="w-3 h-1.5 bg-emerald-400/50 border border-emerald-400 inline-block"></i> İzinli da0 Zarfı</span>
+          </div>
+        </div>
+
+        <!-- Interactive Sliders -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <div class="flex justify-between text-xs mb-2">
+              <span class="text-slate-400 font-medium">Yakınlaştırma (Zoom)</span>
+              <span id="lbl-zoom" class="font-num text-sky-400 font-bold">3.8x</span>
+            </div>
+            <input type="range" id="slider-zoom" min="1.0" max="5.0" step="0.1" value="3.8" oninput="updateSimControls()" class="w-full" />
+          </div>
+
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <div class="flex justify-between text-xs mb-2">
+              <span class="text-slate-400 font-medium">Yuvarlanma Açısı (φ)</span>
+              <span id="lbl-roll" class="font-num text-emerald-400 font-bold">0.0°</span>
+            </div>
+            <input type="range" id="slider-roll" min="-20" max="20" step="0.5" value="0" oninput="updateSimControls()" class="w-full slider-emerald" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 4: İMALAT KARTI & KAYITLI İŞLER
+         ========================================================= -->
+    <section id="tab-imalat" class="tab-panel space-y-4">
+      <!-- Action Buttons -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="copySpecSheet()" class="min-h-[46px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs shadow-lg transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+          <span>Metin Olarak Kopyala</span>
+        </button>
+
+        <button onclick="downloadJsonSpec()" class="min-h-[46px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-white font-semibold text-xs transition">
+          <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>JSON İndir</span>
+        </button>
+      </div>
+
+      <!-- Formatted DIN 1829 Specification Sheet -->
+      <div class="bg-card border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <div>
+            <h2 class="text-sm font-bold text-white">DIN 1829 İmalat & Kalite Kontrol Kartı</h2>
+            <p class="text-[11px] text-slate-400">Takım imalatçısı ve CNC tezgah girişi için özet veri</p>
+          </div>
+          <span class="text-[10px] font-mono px-2 py-1 rounded bg-slate-800 text-slate-300">PM-HSS / AlCrN</span>
+        </div>
+
+        <pre id="spec-sheet-preview" class="font-mono text-[11px] leading-relaxed text-slate-200 bg-slate-950 border border-slate-800 rounded-xl p-3 overflow-x-auto whitespace-pre"></pre>
+      </div>
+
+      <!-- Local Storage Preset Manager -->
+      <div class="bg-card border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-bold text-white">Kayıtlı Takım / İş Reçeteleri (Çevrimdışı Hafıza)</h3>
+        <div class="flex gap-2">
+          <input type="text" id="inp-saveName" placeholder="Örn: Z44 İç Dişli M7 Protuberanslı" class="flex-1 px-3 py-2 text-xs font-sans" />
+          <button onclick="saveCurrentJob()" class="min-h-[44px] px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-bold text-xs shrink-0 transition">
+            Kaydet
+          </button>
+        </div>
+
+        <div id="saved-jobs-list" class="space-y-2 pt-1">
+          <!-- Saved jobs rendered here -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar (iOS Tab Bar Style) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-925/95 backdrop-blur-md border-t border-slate-800" style="padding-bottom: var(--sab);">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 h-16">
+      <button onclick="switchTab('tasarim')" id="nav-tasarim" class="nav-btn flex flex-col items-center justify-center gap-1 text-amber-400 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+        </svg>
+        <span class="text-[10px] font-semibold">Tasarım</span>
+      </button>
+
+      <button onclick="switchTab('kinematik')" id="nav-kinematik" class="nav-btn relative flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
+        <span id="nav-kin-badge" class="hidden absolute top-2 right-1/4 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-925"></span>
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+        <span class="text-[10px] font-semibold">Kinematik</span>
+      </button>
+
+      <button onclick="switchTab('simulasyon')" id="nav-simulasyon" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="3" />
+          <line x1="12" y1="3" x2="12" y2="6" />
+          <line x1="12" y1="18" x2="12" y2="21" />
+          <line x1="3" y1="12" x2="6" y2="12" />
+          <line x1="18" y1="12" x2="21" y2="12" />
+        </svg>
+        <span class="text-[10px] font-semibold">Simülasyon</span>
+      </button>
+
+      <button onclick="switchTab('imalat')" id="nav-imalat" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+        <span class="text-[10px] font-semibold">İmalat Kartı</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- iOS Home-Screen Installation Guide Modal -->
+  <div id="ios-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+              <line x1="12" y1="18" x2="12.01" y2="18" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">iPhone Ana Ekrana Kurulum</h3>
+            <p class="text-xs text-slate-400">Tam ekran ve çevrimdışı atölye kullanımı</p>
+          </div>
+        </div>
+        <button onclick="closeIosModal()" class="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <ol class="space-y-3 text-xs text-slate-200">
+        <li class="flex items-start gap-3 bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+          <span class="w-6 h-6 rounded-full bg-amber-500 text-slate-950 font-bold flex items-center justify-center shrink-0">1</span>
+          <div>
+            <p class="font-semibold text-white">Sayfayı Safari ile Açın</p>
+            <p class="text-slate-400 mt-0.5">Bu sayfayı veya indirdiğiniz <code class="text-amber-300">.html</code> dosyasını iPhone'da <strong>Safari</strong> tarayıcısında görüntüleyin.</p>
+          </div>
+        </li>
+        <li class="flex items-start gap-3 bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+          <span class="w-6 h-6 rounded-full bg-amber-500 text-slate-950 font-bold flex items-center justify-center shrink-0">2</span>
+          <div>
+            <p class="font-semibold text-white">Alt Menüden "Paylaş" Simgesine Dokunun</p>
+            <p class="text-slate-400 mt-0.5">Safari alt çubuğundaki yukarı oklu kare (<span class="text-sky-400 font-semibold">Paylaş</span>) simgesine basın.</p>
+          </div>
+        </li>
+        <li class="flex items-start gap-3 bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+          <span class="w-6 h-6 rounded-full bg-amber-500 text-slate-950 font-bold flex items-center justify-center shrink-0">3</span>
+          <div>
+            <p class="font-semibold text-white">"Ana Ekrana Ekle" Seçeneğini Seçin</p>
+            <p class="text-slate-400 mt-0.5">Açılan menüde aşağı kaydırıp <strong>Ana Ekrana Ekle (Add to Home Screen)</strong> ve sağ üstten <strong>Ekle</strong>'ye basın. Uygulama ikonu ana ekranınıza yerleşecektir.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="downloadStandaloneHtml()" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-amber-300 transition">
+          Çevrimdışı HTML Dosyasını İndir
+        </button>
+        <button onclick="closeIosModal()" class="py-2.5 px-5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
+          Anladım
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHOP-FLOOR CUTTER DEFECT AUDIT MODAL (Mevcut Takımı Denetle) -->
+  <div id="audit-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-4 sm:p-5 space-y-3.5 shadow-2xl my-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            Atölyedeki Mevcut Takımı Denetle (Hata Kalkanı)
+          </h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">Tezgaha bağlamadan önce mevcut çakının üretim hatası verip vermeyeceğini test edin</p>
+        </div>
+        <button onclick="closeAuditModal()" class="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Quick Shop-Floor Failure Simulation Button -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+        <span class="text-[11px] text-slate-300">Örnek Hatalı Tezgah Takımı:</span>
+        <button type="button" onclick="loadFaultyAuditExample()" class="min-h-[38px] px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold transition">
+          Z18 / Ø131.4 / αk=1.5° (Sorunlu Takım)
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Mevcut Diş Sayısı <span class="text-slate-500">z0</span></label>
+          <input type="number" id="aud-z0" step="1" value="18" oninput="runShopFloorAudit()" class="w-full px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Ölçülen Dış Çap <span class="text-slate-500">da0 (mm)</span></label>
+          <input type="number" id="aud-da0" step="0.05" value="131.40" oninput="runShopFloorAudit()" class="w-full px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Profil Kaydırma <span class="text-slate-500">x0</span></label>
+          <input type="number" id="aud-x0" step="0.001" value="-0.287" oninput="runShopFloorAudit()" class="w-full px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Tepe Boşluk <span class="text-slate-500">αk (°)</span></label>
+          <input type="number" id="aud-alphaK" step="0.1" value="1.5" oninput="runShopFloorAudit()" class="w-full px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Kalan Yükseklik <span class="text-slate-500">H (mm)</span></label>
+          <input type="number" id="aud-height" step="0.5" value="14.0" oninput="runShopFloorAudit()" class="w-full px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Bağlama Deliği <span class="text-slate-500">dB (mm)</span></label>
+          <input type="number" id="aud-dB" step="0.1" value="44.45" oninput="runShopFloorAudit()" class="w-full px-3 py-2 text-sm" />
+        </div>
+      </div>
+
+      <!-- Audit Result Container -->
+      <div id="audit-result-box" class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2.5 max-h-[45vh] overflow-y-auto">
+        <!-- Populated dynamically by runShopFloorAudit() -->
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button onclick="closeAuditModal()" class="min-h-[42px] px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-semibold text-xs">
+          Kapat
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Toast Notification (Replaces alert) -->
+  <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-msg" class="bg-slate-800 text-white border border-amber-500/50 shadow-xl rounded-full px-4 py-2 text-xs font-semibold whitespace-nowrap">
+      Kopyalandı
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. APPLICATION STATE & PRESETS (ALL STRICTLY WITHIN HEALTHY sa0 BOUNDS)
+       ========================================================================= */
+    const STORAGE_KEY = 'gearshaper_pro_saved_jobs_v3';
+    let currentCalc = null;
+    let currentBounds = null;
+    let simState = 'new'; // 'new' (da0_max) | 'worn' (da0_min)
+    let inlineBannerTimer = null;
+
+    const PRESETS = {
+      optimal: {
+        gearType: 'internal',
+        m: 7.000,
+        z2: 44,
+        alphaN: 25.0,
+        x2: -0.3850,
+        da2: 298.950,
+        hr: 11.500,
+        F: 113.4,
+        q: 0.15,
+        dpr: 0.04,
+        hpr0: 2.60,
+        gamma: 5.0,
+        alphaK: 6.0,
+        dB: 44.45,
+        Dm0: 12.000,
+        kSa: 0.20,
+        ha0Star: 1.30,
+        z0: 31,
+        da0max: 232.60,
+        da0min: 231.80
+      },
+      alt29: {
+        gearType: 'internal',
+        m: 7.000,
+        z2: 44,
+        alphaN: 25.0,
+        x2: -0.3850,
+        da2: 298.950,
+        hr: 11.500,
+        F: 113.4,
+        q: 0.15,
+        dpr: 0.04,
+        hpr0: 2.60,
+        gamma: 5.0,
+        alphaK: 6.0,
+        dB: 44.45,
+        Dm0: 12.000,
+        kSa: 0.20,
+        ha0Star: 1.30,
+        z0: 29,
+        da0max: 219.40,
+        da0min: 218.60
+      }
+    };
+
+    /* =========================================================================
+       2. EXACT INVOLUTE & UNBREAKABLE HEALTHY BOUNDS SOLVER
+       ========================================================================= */
+    const DEG2RAD = Math.PI / 180;
+    const RAD2DEG = 180 / Math.PI;
+
+    function inv(alphaRad) {
+      return Math.tan(alphaRad) - alphaRad;
+    }
+
+    /**
+     * Newton-Raphson solver for inverse involute: inv(alpha) = y
+     */
+    function invInv(y) {
+      if (y <= 0) {
+        return { alpha: 0, lockup: true };
+      }
+      let alpha = Math.pow(3 * y, 1 / 3);
+      if (alpha > 1.3) alpha = 1.1;
+      for (let i = 0; i < 30; i++) {
+        const t = Math.tan(alpha);
+        const f = t - alpha - y;
+        const df = t * t;
+        if (Math.abs(f) < 1e-13) break;
+        alpha -= f / Math.max(df, 1e-10);
+        if (alpha <= 0) alpha = 1e-5;
+      }
+      return { alpha, lockup: false };
+    }
+
+    function gcd(a, b) {
+      a = Math.abs(Math.round(a));
+      b = Math.abs(Math.round(b));
+      while (b !== 0) {
+        const t = b;
+        b = a % b;
+        a = t;
+      }
+      return a;
+    }
+
+    function formatDegMinSec(degVal) {
+      const sign = degVal < 0 ? '-' : '';
+      const absDeg = Math.abs(degVal);
+      const d = Math.floor(absDeg);
+      const mFloat = (absDeg - d) * 60;
+      const m = Math.floor(mFloat);
+      const s = Math.round((mFloat - m) * 60);
+      return `${sign}${d}° ${String(m).padStart(2, '0')}' ${String(s).padStart(2, '0')}"`;
+    }
+
+    function computeWorkpiecePreGrind(params) {
+      const alphaNRad = params.alphaN * DEG2RAD;
+      const e2Fin = params.m * (Math.PI / 2 - 2 * params.x2 * Math.tan(alphaNRad));
+      const e2Pre = e2Fin - (2 * params.q / Math.cos(alphaNRad));
+      const x2Pre = (Math.PI / 2 - e2Pre / params.m) / (2 * Math.tan(alphaNRad));
+      const df2Req = params.gearType === 'internal'
+        ? params.da2 + 2 * params.hr
+        : params.da2 - 2 * params.hr;
+      // Active involute start diameter on workpiece (where mating gear tip contacts)
+      const dNf2 = params.gearType === 'internal'
+        ? params.da2 + 0.30 * params.m
+        : Math.max(params.m * params.z2 * Math.cos(alphaNRad) + 0.2 * params.m, df2Req + 0.45 * params.m);
+      const ha0Star = params.ha0Star || 1.30;
+      const pr = params.q + params.dpr;
+      const sa0MinReq = params.kSa * params.m;
+      return { alphaNRad, e2Fin, e2Pre, x2Pre, df2Req, dNf2, ha0Star, pr, sa0MinReq };
+    }
+
+    /**
+     * Evaluate a candidate tip diameter da0 (or explicit x0Override in audit mode) for a given z0 and workpiece.
+     * Implements all 8 Zero-Defect Production Gates!
+     */
+    function evaluateCandidateDa0(params, wp, z0, da0, x0Override = null) {
+      const { gearType, m, z2, alphaN, da2, dB, Dm0, hpr0 } = params;
+      const { alphaNRad, x2Pre, df2Req, dNf2, ha0Star, pr, sa0MinReq } = wp;
+      const invAlphaN = inv(alphaNRad);
+
+      const d2 = m * z2;
+      const db2 = d2 * Math.cos(alphaNRad);
+      const d0 = m * z0;
+      const db0 = d0 * Math.cos(alphaNRad);
+
+      // Derived profile shift x0 from da0 and cutter reference addendum proportion ha0Star (unless overridden in audit)
+      const x0 = x0Override !== null ? x0Override : ((da0 - d0) / (2 * m) - ha0Star);
+
+      // Working pressure angle alpha_w
+      const deltaZ = gearType === 'internal' ? (z2 - z0) : (z2 + z0);
+      const shiftDiff = gearType === 'internal' ? (x2Pre - x0) : (x2Pre + x0);
+      const invAlphaW = invAlphaN + 2 * Math.tan(alphaNRad) * (shiftDiff / deltaZ);
+      const { alpha: alphaWRad, lockup } = invInv(invAlphaW);
+      const alphaWDeg = alphaWRad * RAD2DEG;
+
+      // Working center distance aw
+      const aw = m * (deltaZ / 2) * (Math.cos(alphaNRad) / Math.cos(alphaWRad));
+
+      // Actual cut workpiece root diameter df2_cut
+      const df2Cut = gearType === 'internal' ? (2 * aw + da0) : (2 * aw - da0);
+      const rootDeltaDia = gearType === 'internal' ? (df2Cut - df2Req) : (df2Req - df2Cut);
+
+      // Cutter root diameter df0 & root fillet form diameter dFf0
+      const df0 = d0 - 2 * m * (1.25 - x0);
+      const dFf0 = Math.max(db0 + 0.1 * m, df0 + 0.65 * m);
+
+      // GATE 2: Active involute reach to workpiece tip da2 (prevents "diş başında artılık")
+      let tipContactDiaCutter = -999;
+      let tipReachMargin = -999;
+      let lineOfActionPos = -999;
+      if (!lockup && aw > 0) {
+        const rb2 = db2 / 2;
+        const rb0 = db0 / 2;
+        if (gearType === 'internal') {
+          const rTip2 = da2 / 2;
+          const cosAlphaTip2 = Math.min(0.999999, rb2 / Math.max(rb2 + 1e-6, rTip2));
+          const alphaTip2 = Math.acos(cosAlphaTip2);
+          // Distance from cutter base tangent T0 to workpiece tip contact point C along line of action
+          const t2C = rb2 * Math.tan(alphaTip2);
+          const t2T0 = (rb2 - rb0) * Math.tan(alphaWRad);
+          lineOfActionPos = t2C - t2T0;
+          if (lineOfActionPos > 0) {
+            tipContactDiaCutter = 2 * Math.sqrt(rb0 * rb0 + lineOfActionPos * lineOfActionPos);
+            tipReachMargin = tipContactDiaCutter - dFf0;
+          }
+        } else {
+          // External gear: cutter tip da0 must reach below workpiece active form diameter dNf2
+          const rTip0 = da0 / 2;
+          const cosAlphaTip0 = Math.min(0.999999, rb0 / Math.max(rb0 + 1e-6, rTip0));
+          const alphaTip0 = Math.acos(cosAlphaTip0);
+          const t0C = rb0 * Math.tan(alphaTip0);
+          const t0T2 = (rb2 + rb0) * Math.tan(alphaWRad) - t0C;
+          lineOfActionPos = t0T2;
+          if (t0T2 > 0) {
+            const dNf2Produced = 2 * Math.sqrt(rb2 * rb2 + t0T2 * t0T2);
+            tipContactDiaCutter = dNf2Produced;
+            tipReachMargin = dNf2 - dNf2Produced;
+          }
+        }
+      }
+
+      // GATE 4: Protuberance undercut containment (prevents hollowing / "oyuntu" on active flank)
+      const dProtStartCutter = Math.max(db0 + 0.1 * m, da0 - 2 * hpr0);
+      let dPr2Produced = df2Cut;
+      let protContainmentMargin = 99.0;
+      if (!lockup && aw > 0 && dProtStartCutter > db0) {
+        const rb2 = db2 / 2;
+        const rb0 = db0 / 2;
+        const rProt0 = dProtStartCutter / 2;
+        const alphaProt0 = Math.acos(Math.min(0.999999, rb0 / rProt0));
+        if (gearType === 'internal') {
+          const t0P = rb0 * Math.tan(alphaProt0);
+          const t2P = (rb2 - rb0) * Math.tan(alphaWRad) + t0P;
+          dPr2Produced = 2 * Math.sqrt(rb2 * rb2 + t2P * t2P);
+          protContainmentMargin = dPr2Produced - dNf2; // Must be > 0 so protuberance stays deeper than dNf2
+        }
+      }
+
+      // Tip-to-root clearance c0 (workpiece tip da2 vs cutter root df0)
+      const c0 = gearType === 'internal'
+        ? (((da2 - 2 * aw) - df0) / 2)
+        : (aw - (da2 + df0) / 2);
+
+      // Bore wall thickness & slenderness ratio F / d0
+      const wallThickness = (df0 - dB) / 2;
+      const slendernessRatio = params.F / d0;
+
+      // Reference tooth thickness s0 on d0
+      const s0 = m * (Math.PI / 2 + 2 * x0 * Math.tan(alphaNRad));
+
+      // Exact involute tip land thickness sa0 on da0 (accounting for protuberance pr)
+      let sa0 = -999;
+      let sa0Inv = -999;
+      if (da0 > db0 + 1e-6 && s0 > 0.2 * m) {
+        const cosAlphaA0 = Math.min(0.999999, Math.max(-0.999999, db0 / da0));
+        const alphaA0Rad = Math.acos(cosAlphaA0);
+        sa0Inv = da0 * (s0 / d0 + invAlphaN - inv(alphaA0Rad));
+        sa0 = sa0Inv - 2 * pr;
+      }
+      const sa0Ratio = sa0 / m;
+
+      // Trochoid tip clearance (critical for internal spur gears)
+      let trochoidClearance = 99.0;
+      if (gearType === 'internal' && !lockup && aw > 0 && sa0 > 0) {
+        const ra2 = da2 / 2;
+        const ra0 = da0 / 2;
+        const cosT0 = (ra2 * ra2 - aw * aw - ra0 * ra0) / (2 * aw * ra0);
+        const cosT2 = (ra2 * ra2 + aw * aw - ra0 * ra0) / (2 * aw * ra2);
+        if (Math.abs(cosT0) < 1 && Math.abs(cosT2) < 1) {
+          const theta0Tip = Math.acos(cosT0);
+          const theta2Tip = Math.acos(cosT2);
+          const alphaA2 = Math.acos(Math.min(1, db2 / da2));
+          const psiSpaceA2 = (wp.e2Pre / d2) - invAlphaN + inv(alphaA2);
+          const psiToothA0 = Math.max(0, sa0Inv / (2 * ra0));
+          const deltaPhi0 = theta2Tip * (z2 / z0) - theta0Tip + psiSpaceA2 * (z2 / z0) - psiToothA0;
+          trochoidClearance = deltaPhi0 * ra0;
+        }
+      }
+
+      // Over-pin measurement MdK with pin diameter Dm0
+      const invAlphaM0 = invAlphaN + s0 / d0 + Dm0 / db0 - Math.PI / z0;
+      const { alpha: alphaM0Rad } = invInv(invAlphaM0);
+      const dM0 = db0 / Math.cos(alphaM0Rad);
+      const isOdd = Math.abs(z0 % 2) === 1;
+      const MdK = isOdd
+        ? dM0 * Math.cos((90 / z0) * DEG2RAD) + Dm0
+        : dM0 + Dm0;
+
+      // Span measurement Wk0
+      const k0 = Math.max(2, Math.round(z0 * (alphaN / 180) + 0.5));
+      const Wk0 = m * Math.cos(alphaNRad) * (Math.PI * (k0 - 0.5) + z0 * invAlphaN) + 2 * x0 * m * Math.sin(alphaNRad);
+
+      // 8 ZERO-DEFECT PRODUCTION GATES
+      const passTipThick = sa0 >= (sa0MinReq - 1e-6);
+      const passFullRootReach = rootDeltaDia >= -0.02 && rootDeltaDia <= 0.50 * m;
+      const passTipProfileReach = lineOfActionPos > 0 && tipReachMargin >= 0.15;
+      const passProtContainment = gearType === 'internal' ? (protContainmentMargin >= 0.10) : true;
+      const passAlphaWAndTroch = !lockup && alphaWDeg >= 6.0 && trochoidClearance >= 0.15;
+      const passTipToTip = gearType === 'internal'
+        ? (df0 < da2 - 2 * aw && c0 >= 0.10 * m)
+        : (c0 >= 0.15 * m);
+      const passWall = wallThickness >= 1.2 * m && slendernessRatio <= 0.85;
+      const passReliefAngles = params.alphaK >= 4.5;
+
+      const isZeroDefect = passTipThick && passFullRootReach && passTipProfileReach &&
+        passProtContainment && passAlphaWAndTroch && passTipToTip && passWall && passReliefAngles;
+
+      return {
+        z0, da0, d0, db0, d2, db2, x0, alphaWDeg, lockup, aw,
+        df2Req, df2Cut, rootDeltaDia, df0, dFf0, c0, wallThickness, slendernessRatio,
+        tipContactDiaCutter, tipReachMargin, lineOfActionPos,
+        dPr2Produced, protContainmentMargin,
+        s0, sa0, sa0Ratio, sa0Inv, trochoidClearance, MdK, k0, Wk0,
+        passTipThick, passFullRootReach, passTipProfileReach, passProtContainment,
+        passAlphaWAndTroch, passTipToTip, passWall, passReliefAngles,
+        isZeroDefect, allValid: isZeroDefect
+      };
+    }
+
+    /**
+     * Scans 0.02 mm da0 increments for a specific z0 to extract its contiguous ZERO-DEFECT window.
+     * NEVER allows a cutter that leaves shallow roots, tip step (artılık), or weak tip (sa0 < k_sa*m)!
+     */
+    function scanWindowForZ0(params, wp, z) {
+      const d0 = params.m * z;
+      const scanStart = Math.max(d0 + 0.2 * params.m, d0 - 2.0 * params.m);
+      const scanEnd = d0 + 4.5 * params.m;
+
+      const validList = [];
+
+      for (let da = scanStart; da <= scanEnd; da += 0.02) {
+        const daRounded = Math.round(da * 100) / 100;
+        const ev = evaluateCandidateDa0(params, wp, z, daRounded);
+        if (ev.isZeroDefect) {
+          validList.push(ev);
+        }
+      }
+
+      if (validList.length === 0) {
+        return null; // Rejects any z0 that cannot guarantee 100% zero-defect production
+      }
+
+      const da0SafeMin = validList[0].da0;
+      const da0SafeMax = validList[validList.length - 1].da0;
+
+      // Pick nominal da0 with clean root depth (+0.10 to +0.25 mm margin) and maximum safety
+      let nominalEv = validList[0];
+      let bestScore = -Infinity;
+      for (const item of validList) {
+        const rootTargetDiff = Math.abs(item.rootDeltaDia - 0.15);
+        const score = -rootTargetDiff + 0.2 * item.sa0;
+        if (score > bestScore) {
+          bestScore = score;
+          nominalEv = item;
+        }
+      }
+
+      return {
+        z0: z,
+        reachesFullRoot: true,
+        da0RegrindSafeMin: da0SafeMin,
+        da0SafeMin,
+        da0SafeMax,
+        nominalDa0: nominalEv.da0,
+        bestDf2Cut: nominalEv.df2Cut,
+        bestSa0: nominalEv.sa0
+      };
+    }
+
+    /**
+     * 3. STRICT ZERO-DEFECT BOUNDS SOLVER:
+     * Only z0 values with a guaranteed 8/8 Zero-Defect window [da0_safe_min, da0_safe_max] are selectable!
+     */
+    function computeAllowedBounds(params, selectedZ0) {
+      const wp = computeWorkpiecePreGrind(params);
+      const { alphaNRad } = wp;
+
+      const scanMinZ0 = Math.max(12, Math.ceil(1.8 / Math.pow(Math.sin(alphaNRad), 2)));
+      const minDeltaZ = params.alphaN >= 24.0 ? 12 : (params.alphaN >= 19.0 ? 15 : 22);
+      const scanMaxZ0 = params.gearType === 'internal'
+        ? Math.max(scanMinZ0, params.z2 - minDeltaZ)
+        : Math.max(scanMinZ0, Math.round(params.z2 * 1.25));
+
+      const windowMap = new Map();
+      const validZ0List = [];
+      const huntingZ0List = [];
+
+      for (let z = scanMinZ0; z <= scanMaxZ0; z++) {
+        const win = scanWindowForZ0(params, wp, z);
+        if (win) {
+          windowMap.set(z, win);
+          validZ0List.push(z);
+          if (gcd(z, params.z2) === 1) {
+            huntingZ0List.push(z);
+          }
+        }
+      }
+
+      const hasZeroDefectSolution = validZ0List.length > 0;
+
+      // Fallback only if user entered physically contradictory inputs (e.g. ha0* too low for deep hr)
+      if (!hasZeroDefectSolution) {
+        const fallbackZ = Math.max(12, Math.min(scanMaxZ0, selectedZ0 || 31));
+        const d0 = params.m * fallbackZ;
+        const safeDa = Math.round((d0 + 2 * params.m * wp.ha0Star) * 100) / 100;
+        const win = {
+          z0: fallbackZ,
+          reachesFullRoot: false,
+          da0RegrindSafeMin: safeDa,
+          da0SafeMin: safeDa,
+          da0SafeMax: safeDa,
+          nominalDa0: safeDa,
+          bestDf2Cut: d0,
+          bestSa0: wp.sa0MinReq
+        };
+        windowMap.set(fallbackZ, win);
+        validZ0List.push(fallbackZ);
+        if (gcd(fallbackZ, params.z2) === 1) huntingZ0List.push(fallbackZ);
+      }
+
+      const z0Min = validZ0List[0];
+      const z0Max = validZ0List[validZ0List.length - 1];
+
+      const pool = huntingZ0List.length > 0 ? huntingZ0List : validZ0List;
+      const optimalZ0 = pool[pool.length - 1];
+
+      // Snap activeZ0 to nearest valid z0 in validZ0List
+      let activeZ0 = selectedZ0;
+      if (!windowMap.has(activeZ0)) {
+        activeZ0 = validZ0List.reduce((prev, curr) =>
+          Math.abs(curr - selectedZ0) < Math.abs(prev - selectedZ0) ? curr : prev
+        );
+      }
+
+      const activeWin = windowMap.get(activeZ0);
+
+      return {
+        wp,
+        hasZeroDefectSolution,
+        z0Min,
+        z0Max,
+        validZ0List,
+        huntingZ0List,
+        optimalZ0,
+        activeZ0,
+        windowMap,
+        reachesFullRoot: activeWin.reachesFullRoot,
+        da0RegrindSafeMin: activeWin.da0RegrindSafeMin,
+        da0AllowMin: activeWin.da0SafeMin,
+        da0AllowMax: activeWin.da0SafeMax,
+        nominalDa0: activeWin.nominalDa0
+      };
+    }
+
+    function computeFullDesign(params, bounds) {
+      const alphaNRad = params.alphaN * DEG2RAD;
+      const gammaRad = params.gamma * DEG2RAD;
+      const alphaKRad = params.alphaK * DEG2RAD;
+
+      const alphaG0Rad = Math.atan(Math.tan(alphaNRad) * Math.cos(gammaRad) - Math.tan(alphaKRad) * Math.sin(gammaRad));
+      const alphaS0Rad = Math.atan(Math.tan(alphaKRad) * Math.tan(alphaNRad));
+
+      const stateNew = evaluateCandidateDa0(params, bounds.wp, params.z0, params.da0max);
+      const stateWorn = evaluateCandidateDa0(params, bounds.wp, params.z0, params.da0min);
+
+      const deltaDa0 = Math.max(0, params.da0max - params.da0min);
+      const deltaB = params.alphaK > 0 ? deltaDa0 / (2 * Math.tan(alphaKRad)) : 0;
+
+      return {
+        params,
+        bounds,
+        alphaG0Deg: alphaG0Rad * RAD2DEG,
+        alphaS0Deg: alphaS0Rad * RAD2DEG,
+        deltaB,
+        pr: bounds.wp.pr,
+        hpr0: params.hpr0,
+        alphaPr0: 12.0,
+        deltaZ: params.z2 - params.z0,
+        commonDivisor: gcd(params.z2, params.z0),
+        stateNew,
+        stateWorn
+      };
+    }
+
+    /* =========================================================================
+       3. UNBREAKABLE INPUT CLAMPING & REAL-TIME FEEDBACK HANDLERS
+       ========================================================================= */
+    function handleEnterClamp(event, handlerFn) {
+      if (event && event.key === 'Enter') {
+        event.preventDefault();
+        event.target.blur();
+        handlerFn();
+      }
+    }
+
+    function showGuardrailBanner(reasonText) {
+      const banner = document.getElementById('guardrail-inline-banner');
+      const textEl = document.getElementById('guardrail-inline-text');
+      if (!banner || !textEl) return;
+      textEl.textContent = reasonText;
+      banner.classList.remove('hidden');
+      clearTimeout(inlineBannerTimer);
+      inlineBannerTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 5500);
+      showToast(reasonText);
+    }
+
+    function readInputs() {
+      const rawKSa = parseFloat(document.getElementById('inp-kSa').value);
+      const clampedKSa = isNaN(rawKSa) ? 0.20 : Math.min(0.35, Math.max(0.18, Math.round(rawKSa * 100) / 100));
+      const rawHa0 = parseFloat(document.getElementById('inp-ha0Star').value);
+      const clampedHa0 = isNaN(rawHa0) ? 1.30 : Math.min(1.45, Math.max(1.20, Math.round(rawHa0 * 100) / 100));
+      return {
+        gearType: document.getElementById('inp-gearType').value,
+        m: Math.max(0.5, parseFloat(document.getElementById('inp-m').value) || 7.0),
+        z2: Math.max(18, parseInt(document.getElementById('inp-z2').value, 10) || 44),
+        alphaN: Math.min(35, Math.max(14.5, parseFloat(document.getElementById('inp-alphaN').value) || 25.0)),
+        x2: parseFloat(document.getElementById('inp-x2').value) || 0,
+        da2: Math.max(10, parseFloat(document.getElementById('inp-da2').value) || 298.95),
+        hr: Math.max(1, parseFloat(document.getElementById('inp-hr').value) || 11.5),
+        F: Math.max(1, parseFloat(document.getElementById('inp-F').value) || 113.4),
+        q: Math.max(0, parseFloat(document.getElementById('inp-q').value) || 0),
+        dpr: Math.max(0, parseFloat(document.getElementById('inp-dpr').value) || 0),
+        hpr0: Math.max(0, parseFloat(document.getElementById('inp-hpr0').value) || 2.60),
+        gamma: parseFloat(document.getElementById('inp-gamma').value) || 5.0,
+        alphaK: Math.max(1.0, parseFloat(document.getElementById('inp-alphaK').value) || 6.0),
+        dB: Math.max(5, parseFloat(document.getElementById('inp-dB').value) || 44.45),
+        Dm0: Math.max(1, parseFloat(document.getElementById('inp-Dm0').value) || 12.0),
+        kSa: clampedKSa,
+        ha0Star: clampedHa0,
+        z0: parseInt(document.getElementById('inp-z0').value, 10) || 31,
+        da0max: parseFloat(document.getElementById('inp-da0max').value) || 233.60,
+        da0min: parseFloat(document.getElementById('inp-da0min').value) || 232.60
+      };
+    }
+
+    function writeInputs(p) {
+      document.getElementById('inp-gearType').value = p.gearType;
+      document.getElementById('inp-m').value = p.m.toFixed(3);
+      document.getElementById('inp-z2').value = p.z2;
+      document.getElementById('inp-alphaN').value = p.alphaN;
+      document.getElementById('inp-x2').value = p.x2.toFixed(4);
+      document.getElementById('inp-da2').value = p.da2.toFixed(3);
+      document.getElementById('inp-hr').value = p.hr.toFixed(3);
+      document.getElementById('inp-F').value = (p.F || 113.4).toFixed(1);
+      document.getElementById('inp-q').value = p.q.toFixed(2);
+      document.getElementById('inp-dpr').value = p.dpr.toFixed(2);
+      document.getElementById('inp-hpr0').value = p.hpr0.toFixed(2);
+      document.getElementById('inp-gamma').value = p.gamma;
+      document.getElementById('inp-alphaK').value = p.alphaK;
+      document.getElementById('inp-dB').value = p.dB.toFixed(2);
+      document.getElementById('inp-Dm0').value = p.Dm0.toFixed(3);
+      const kSaVal = p.kSa || 0.20;
+      const ha0Val = p.ha0Star || 1.30;
+      document.getElementById('inp-kSa').value = kSaVal.toFixed(2);
+      document.getElementById('slider-kSa').value = kSaVal.toFixed(2);
+      document.getElementById('inp-ha0Star').value = ha0Val.toFixed(2);
+      document.getElementById('slider-ha0Star').value = ha0Val.toFixed(2);
+      document.getElementById('inp-z0').value = p.z0;
+      document.getElementById('inp-da0max').value = p.da0max.toFixed(2);
+      document.getElementById('inp-da0min').value = p.da0min.toFixed(2);
+    }
+
+    function applyPreset(key) {
+      const preset = PRESETS[key];
+      if (!preset) return;
+      writeInputs(preset);
+      enforceBoundsAndRecalculate(false);
+
+      const btnOpt = document.getElementById('btn-preset-optimal');
+      const btnAlt = document.getElementById('btn-preset-alt29');
+
+      const baseClass = 'min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 active:scale-95 transition whitespace-nowrap';
+      btnOpt.className = baseClass;
+      btnAlt.className = baseClass;
+
+      if (key === 'optimal') {
+        btnOpt.className = 'min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 active:scale-95 transition whitespace-nowrap';
+        showToast('Optimal Asal Tasarım (Z31 ★) yüklendi');
+      } else if (key === 'alt29') {
+        btnAlt.className = 'min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/40 active:scale-95 transition whitespace-nowrap';
+        showToast('Dengeli Asal Tasarım (Z29 ★) yüklendi');
+      }
+    }
+
+    function onUserKsaSlider() {
+      const val = parseFloat(document.getElementById('slider-kSa').value) || 0.20;
+      document.getElementById('inp-kSa').value = val.toFixed(2);
+      enforceBoundsAndRecalculate(true);
+    }
+
+    function onUserKsaInput() {
+      const raw = parseFloat(document.getElementById('inp-kSa').value);
+      let clamped = isNaN(raw) ? 0.20 : Math.round(raw * 100) / 100;
+      if (clamped < 0.18) {
+        clamped = 0.18;
+        showGuardrailBanner('Sınır Koruması: Minimum uç kalınlığı katsayısı k_sa ≥ 0.18 sınırında tutuldu.');
+      } else if (clamped > 0.35) {
+        clamped = 0.35;
+        showGuardrailBanner('Sınır Koruması: Maksimum uç kalınlığı katsayısı k_sa ≤ 0.35 sınırında tutuldu.');
+      }
+      document.getElementById('inp-kSa').value = clamped.toFixed(2);
+      document.getElementById('slider-kSa').value = clamped.toFixed(2);
+      enforceBoundsAndRecalculate(true);
+    }
+
+    function onUserHa0StarSlider() {
+      const val = parseFloat(document.getElementById('slider-ha0Star').value) || 1.30;
+      document.getElementById('inp-ha0Star').value = val.toFixed(2);
+      enforceBoundsAndRecalculate(true);
+    }
+
+    function onUserHa0StarInput() {
+      const raw = parseFloat(document.getElementById('inp-ha0Star').value);
+      let clamped = isNaN(raw) ? 1.30 : Math.round(raw * 100) / 100;
+      if (clamped < 1.20) {
+        clamped = 1.20;
+        showGuardrailBanner('Sınır Koruması: Çakı diş üstü oranı ha0* ≥ 1.20 sınırında tutuldu.');
+      } else if (clamped > 1.45) {
+        clamped = 1.45;
+        showGuardrailBanner('Sınır Koruması: Çakı diş üstü oranı ha0* ≤ 1.45 sınırında tutuldu.');
+      }
+      document.getElementById('inp-ha0Star').value = clamped.toFixed(2);
+      document.getElementById('slider-ha0Star').value = clamped.toFixed(2);
+      enforceBoundsAndRecalculate(true);
+    }
+
+    function setZ0Clamped(newZ0) {
+      const p = readInputs();
+      const bounds = computeAllowedBounds(p, newZ0);
+      const requested = Math.round(newZ0);
+      const clampedZ = bounds.activeZ0;
+
+      if (requested !== clampedZ) {
+        if (requested < bounds.z0Min) {
+          showGuardrailBanner(`Sınır Koruması: Alt kesme / gövde rijitliği ve sa0 ≥ ${bounds.wp.sa0MinReq.toFixed(2)} mm için z0 ≥ ${bounds.z0Min} sınırında tutuldu.`);
+        } else if (requested > bounds.z0Max) {
+          const minDz = p.z2 - bounds.z0Max;
+          showGuardrailBanner(`Sınır Koruması: Güvenli diş farkı Δz ≥ ${minDz} (z0 ≤ ${bounds.z0Max}) sınırında tutuldu.`);
+        } else {
+          showGuardrailBanner(`Sınır Koruması: Seçilen z0=${requested} için sağlıklı sa0 penceresi bulunmadığından en yakın geçerli z0=${clampedZ} seçildi.`);
+        }
+      }
+
+      document.getElementById('inp-z0').value = clampedZ;
+      const newBounds = computeAllowedBounds(p, clampedZ);
+      const clampedDa0Max = newBounds.nominalDa0;
+      const clampedDa0Min = Math.max(newBounds.da0RegrindSafeMin, Math.min(clampedDa0Max, newBounds.da0AllowMin));
+      document.getElementById('inp-da0max').value = clampedDa0Max.toFixed(2);
+      document.getElementById('inp-da0min').value = clampedDa0Min.toFixed(2);
+
+      recalculateAll();
+    }
+
+    function stepZ0(delta) {
+      const currentZ0 = parseInt(document.getElementById('inp-z0').value, 10) || 31;
+      setZ0Clamped(currentZ0 + delta);
+    }
+
+    function onUserZ0Input() {
+      const val = parseInt(document.getElementById('inp-z0').value, 10);
+      if (!isNaN(val)) {
+        setZ0Clamped(val);
+      } else {
+        enforceBoundsAndRecalculate(true);
+      }
+    }
+
+    function onUserZ0Slider() {
+      const val = parseInt(document.getElementById('slider-z0').value, 10);
+      if (!isNaN(val)) setZ0Clamped(val);
+    }
+
+    function setDa0MaxClamped(newDa0Max) {
+      const p = readInputs();
+      const bounds = computeAllowedBounds(p, p.z0);
+      let val = Math.round(newDa0Max * 100) / 100;
+      const sa0Req = bounds.wp.sa0MinReq;
+
+      if (val < bounds.da0AllowMin) {
+        val = bounds.da0AllowMin;
+        showGuardrailBanner(`Sınır Koruması: Kök erişimi ve αw ≥ 6° için da0,max ≥ ${bounds.da0AllowMin.toFixed(2)} mm sınırında tutuldu.`);
+      } else if (val > bounds.da0AllowMax) {
+        val = bounds.da0AllowMax;
+        showGuardrailBanner(`Sınır Koruması: Diş ucu kalınlığı sa0 ≥ ${sa0Req.toFixed(2)} mm (${p.kSa.toFixed(2)}·m) için da0,max ≤ ${bounds.da0AllowMax.toFixed(2)} mm sınırında tutuldu.`);
+      }
+
+      document.getElementById('inp-da0max').value = val.toFixed(2);
+
+      // Ensure da0_min stays within [da0RegrindSafeMin, da0_max] so reground sa0 >= k_sa * m also holds
+      let currentMin = parseFloat(document.getElementById('inp-da0min').value) || val;
+      if (currentMin > val) currentMin = val;
+      if (currentMin < bounds.da0RegrindSafeMin) currentMin = bounds.da0RegrindSafeMin;
+      document.getElementById('inp-da0min').value = currentMin.toFixed(2);
+
+      recalculateAll();
+    }
+
+    function stepDa0Max(delta) {
+      const cur = parseFloat(document.getElementById('inp-da0max').value) || 229.60;
+      setDa0MaxClamped(cur + delta);
+    }
+
+    function onUserDa0MaxInput() {
+      const val = parseFloat(document.getElementById('inp-da0max').value);
+      if (!isNaN(val)) {
+        setDa0MaxClamped(val);
+      } else {
+        enforceBoundsAndRecalculate(true);
+      }
+    }
+
+    function onUserDa0MaxSlider() {
+      const val = parseFloat(document.getElementById('slider-da0max').value);
+      if (!isNaN(val)) setDa0MaxClamped(val);
+    }
+
+    function setDa0MinClamped(newDa0Min) {
+      const p = readInputs();
+      const bounds = computeAllowedBounds(p, p.z0);
+      let val = Math.round(newDa0Min * 100) / 100;
+      const lowerLimit = bounds.da0RegrindSafeMin;
+      const sa0Req = bounds.wp.sa0MinReq;
+
+      if (val < lowerLimit) {
+        val = lowerLimit;
+        showGuardrailBanner(`Sınır Koruması: Bilenmiş durumda da sa0 ≥ ${sa0Req.toFixed(2)} mm ve αw ≥ 6° için da0,min ≥ ${lowerLimit.toFixed(2)} mm sınırında tutuldu.`);
+      } else if (val > p.da0max) {
+        val = p.da0max;
+        showGuardrailBanner(`Sınır Koruması: Bilenmiş çap da0,min yeni çakı çapını (${p.da0max.toFixed(2)} mm) aşamaz.`);
+      }
+      document.getElementById('inp-da0min').value = val.toFixed(2);
+      recalculateAll();
+    }
+
+    function onUserDa0MinInput() {
+      const val = parseFloat(document.getElementById('inp-da0min').value);
+      if (!isNaN(val)) {
+        setDa0MinClamped(val);
+      } else {
+        enforceBoundsAndRecalculate(true);
+      }
+    }
+
+    function onUserDa0MinSlider() {
+      const val = parseFloat(document.getElementById('slider-da0min').value);
+      if (!isNaN(val)) setDa0MinClamped(val);
+    }
+
+    function onUserDeltaBInput() {
+      const p = readInputs();
+      const dbReq = Math.max(0, parseFloat(document.getElementById('inp-deltab').value) || 0);
+      const tanAk = Math.tan(p.alphaK * DEG2RAD);
+      const targetDa0Min = p.da0max - 2 * dbReq * tanAk;
+      setDa0MinClamped(targetDa0Min);
+    }
+
+    function onWorkpieceChanged() {
+      enforceBoundsAndRecalculate(true);
+    }
+
+    function enforceBoundsAndRecalculate(notifyOnClamp) {
+      const p = readInputs();
+      document.getElementById('inp-kSa').value = p.kSa.toFixed(2);
+      document.getElementById('slider-kSa').value = p.kSa.toFixed(2);
+      document.getElementById('inp-ha0Star').value = p.ha0Star.toFixed(2);
+      document.getElementById('slider-ha0Star').value = p.ha0Star.toFixed(2);
+
+      const bounds = computeAllowedBounds(p, p.z0);
+      let clampedAny = false;
+
+      let z = bounds.activeZ0;
+      if (z !== p.z0) {
+        clampedAny = true;
+        document.getElementById('inp-z0').value = z;
+      }
+
+      let dMax = p.da0max;
+      if (dMax < bounds.da0AllowMin || dMax > bounds.da0AllowMax) {
+        dMax = bounds.nominalDa0;
+        clampedAny = true;
+      }
+
+      let dMin = p.da0min;
+      if (dMin < bounds.da0RegrindSafeMin) {
+        dMin = bounds.da0RegrindSafeMin;
+        clampedAny = true;
+      }
+      if (dMin > dMax) {
+        dMin = dMax;
+        clampedAny = true;
+      }
+
+      document.getElementById('inp-da0max').value = dMax.toFixed(2);
+      document.getElementById('inp-da0min').value = dMin.toFixed(2);
+
+      if (notifyOnClamp && clampedAny) {
+        showGuardrailBanner(`Üretim Koruması: Tam diş dibi erişimi, artılık önleme ve sa0 ≥ ${bounds.wp.sa0MinReq.toFixed(2)} mm sınırları içinde güncellendi.`);
+      }
+
+      recalculateAll();
+    }
+
+    /* =========================================================================
+       4. UI RENDERING & DIAGNOSTICS ENGINE
+       ========================================================================= */
+    function recalculateAll() {
+      try {
+        const params = readInputs();
+        currentBounds = computeAllowedBounds(params, params.z0);
+        currentCalc = computeFullDesign(params, currentBounds);
+
+        renderBoundedControlsUI(currentCalc);
+        renderDesignResults(currentCalc);
+        const diagStatus = renderDiagnostics(currentCalc);
+        renderSpecSheet(currentCalc);
+        updateGlobalBadge(diagStatus);
+        drawSimulationCanvas();
+      } catch (err) {
+        console.error('Calculation error:', err);
+        showGuardrailBanner('Hesaplama uyarısı: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    function renderBoundedControlsUI(data) {
+      const { params: p, bounds: b, stateNew: n, stateWorn: w } = data;
+      const sa0Req = b.wp.sa0MinReq;
+
+      // Update Zero-Defect Production Shield Banner
+      const shieldCard = document.getElementById('production-shield-card');
+      const shieldDot = document.getElementById('shield-dot');
+      const shieldTitle = document.getElementById('shield-title');
+      const shieldTag = document.getElementById('shield-tag');
+      const shieldSummary = document.getElementById('shield-summary');
+
+      if (b.hasZeroDefectSolution && n.isZeroDefect && w.isZeroDefect) {
+        shieldCard.className = 'bg-emerald-950/35 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2 shadow-lg';
+        shieldDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+        shieldTitle.className = 'text-xs font-bold text-emerald-300';
+        shieldTitle.textContent = 'Üretim Hata Kalkanı: 8/8 Kriter Sağlandı (Sıfır Hata Penceresi)';
+        shieldTag.className = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35';
+        shieldTag.textContent = 'ÜRETİME UYGUN';
+        shieldSummary.textContent = `Tam diş dibi erişimi (${n.df2Cut.toFixed(2)} ≥ ${n.df2Req.toFixed(2)} mm), diş başında artılık olmaması (+${n.tipReachMargin.toFixed(2)} mm involüt payı) ve uç kalınlığı (${n.sa0.toFixed(2)} mm) doğrulandı.`;
+      } else {
+        shieldCard.className = 'bg-rose-950/45 border border-rose-500/50 rounded-2xl p-3.5 space-y-2 shadow-lg';
+        shieldDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 animate-ping';
+        shieldTitle.className = 'text-xs font-bold text-rose-300';
+        shieldTitle.textContent = 'ÜRETİM UYARISI: Bu Parametrelerle Sıfır-Hata Penceresi Bulunamadı!';
+        shieldTag.className = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        shieldTag.textContent = 'PARAMETRE AYARI GEREKLİ';
+        shieldSummary.textContent = 'Girilen diş derinliği (hr) ve uç kalınlığı (k_sa) için çakı diş üstü oranını (ha0*) artırmanız veya k_sa katsayısını düşürmeniz gerekiyor.';
+      }
+
+      // Active Guardrail & Tip Thickness Threshold Badges
+      document.getElementById('lbl-guard-active').textContent = `Sınır Koruması: AKTİF (sa0 ≥ ${sa0Req.toFixed(2)} mm)`;
+      document.getElementById('badge-sa0-threshold').textContent = `Min Sınır: ≥ ${sa0Req.toFixed(2)} mm (${p.kSa.toFixed(2)}·m)`;
+      document.getElementById('lbl-kSa-mm').textContent = `${p.kSa.toFixed(2)}·m = ${sa0Req.toFixed(2)} mm`;
+      document.getElementById('lbl-ha0Star-mm').textContent = `${p.ha0Star.toFixed(2)}·m = ${(p.ha0Star * p.m).toFixed(2)} mm`;
+
+      // Update New & Reground Tip Thickness (sa0) Gauges
+      const maxBarRef = Math.max(sa0Req * 1.8, 0.45 * p.m);
+      document.getElementById('gauge-sa0-new-val').textContent = `${n.sa0.toFixed(2)} mm`;
+      document.getElementById('gauge-sa0-new-ratio').textContent = `${n.sa0Ratio.toFixed(3)}·m`;
+      const newBadge = document.getElementById('gauge-sa0-new-badge');
+      const newBar = document.getElementById('bar-sa0-new');
+      newBar.style.width = `${Math.min(100, Math.max(6, (n.sa0 / maxBarRef) * 100))}%`;
+      if (n.passTipThick) {
+        newBadge.textContent = 'GÜVENLİ';
+        newBadge.className = 'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        newBar.className = 'h-full bg-emerald-400 rounded-full transition-all duration-150';
+      } else {
+        newBadge.textContent = 'İNCE UÇ!';
+        newBadge.className = 'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        newBar.className = 'h-full bg-rose-500 rounded-full transition-all duration-150';
+      }
+
+      document.getElementById('gauge-sa0-worn-val').textContent = `${w.sa0.toFixed(2)} mm`;
+      document.getElementById('gauge-sa0-worn-ratio').textContent = `${w.sa0Ratio.toFixed(3)}·m`;
+      const wornBadge = document.getElementById('gauge-sa0-worn-badge');
+      const wornBar = document.getElementById('bar-sa0-worn');
+      wornBar.style.width = `${Math.min(100, Math.max(6, (w.sa0 / maxBarRef) * 100))}%`;
+      if (w.passTipThick) {
+        wornBadge.textContent = 'GÜVENLİ';
+        wornBadge.className = 'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        wornBar.className = 'h-full bg-sky-400 rounded-full transition-all duration-150';
+      } else {
+        wornBadge.textContent = 'İNCE UÇ!';
+        wornBadge.className = 'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        wornBar.className = 'h-full bg-rose-500 rounded-full transition-all duration-150';
+      }
+
+      // 1) z0 Range Badges, Slider, Input & Quick-Select Chips
+      document.getElementById('badge-z0-range').textContent = `İzin Verilen Aralık: z0 = ${b.z0Min} ... ${b.z0Max}`;
+      document.getElementById('lbl-z0-min').textContent = `Alt: ${b.z0Min} (Kök / uç sınırı)`;
+      document.getElementById('lbl-z0-max').textContent = `Üst: ${b.z0Max} (Δz=${p.z2 - b.z0Max} girişim)`;
+
+      const inpZ0 = document.getElementById('inp-z0');
+      inpZ0.min = b.z0Min;
+      inpZ0.max = b.z0Max;
+      inpZ0.value = p.z0;
+
+      const sliderZ0 = document.getElementById('slider-z0');
+      sliderZ0.min = b.z0Min;
+      sliderZ0.max = b.z0Max;
+      sliderZ0.value = p.z0;
+
+      const chipsContainer = document.getElementById('z0-chips-strip');
+      const descList = [...b.validZ0List].reverse();
+      chipsContainer.innerHTML = descList.map(z => {
+        const isHunting = gcd(z, p.z2) === 1;
+        const isActive = z === p.z0;
+        const star = isHunting ? ' ★' : '';
+        if (isActive) {
+          return `<button type="button" onclick="setZ0Clamped(${z})" class="min-h-[40px] px-3 py-1.5 rounded-xl font-mono text-xs font-bold bg-sky-400 text-slate-950 shadow shrink-0 transition">${z}${star}</button>`;
+        }
+        if (isHunting) {
+          return `<button type="button" onclick="setZ0Clamped(${z})" class="min-h-[40px] px-3 py-1.5 rounded-xl font-mono text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/35 hover:bg-amber-500/25 shrink-0 transition">${z}${star}</button>`;
+        }
+        return `<button type="button" onclick="setZ0Clamped(${z})" class="min-h-[40px] px-3 py-1.5 rounded-xl font-mono text-xs font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-white shrink-0 transition">${z}</button>`;
+      }).join('');
+
+      // 2) da0_max Range Badges, Slider & Visual Range Gauge
+      document.getElementById('badge-da0-range').textContent = `İzin Verilen Aralık: ${b.da0AllowMin.toFixed(2)} ... ${b.da0AllowMax.toFixed(2)} mm`;
+
+      const sliderDa0Max = document.getElementById('slider-da0max');
+      sliderDa0Max.min = b.da0AllowMin.toFixed(2);
+      sliderDa0Max.max = b.da0AllowMax.toFixed(2);
+      sliderDa0Max.value = p.da0max.toFixed(2);
+
+      // Gauge bar positioning
+      const span = Math.max(0.4, b.da0AllowMax - b.da0AllowMin);
+      const visMin = b.da0AllowMin - span * 0.25;
+      const visMax = b.da0AllowMax + span * 0.25;
+      const totalVis = Math.max(0.8, visMax - visMin);
+
+      const safeLeftPct = ((b.da0AllowMin - visMin) / totalVis) * 100;
+      const safeWidthPct = ((b.da0AllowMax - b.da0AllowMin) / totalVis) * 100;
+      const newMarkerPct = Math.min(98, Math.max(1, ((p.da0max - visMin) / totalVis) * 100));
+      const wornMarkerPct = Math.min(98, Math.max(1, ((p.da0min - visMin) / totalVis) * 100));
+
+      const safeZoneEl = document.getElementById('gauge-safe-zone');
+      safeZoneEl.style.left = `${safeLeftPct}%`;
+      safeZoneEl.style.width = `${Math.max(4, safeWidthPct)}%`;
+
+      document.getElementById('gauge-new-marker').style.left = `${newMarkerPct}%`;
+      document.getElementById('gauge-worn-marker').style.left = `${wornMarkerPct}%`;
+
+      // 3) Resharpening / da0_min & delta_b controls
+      const sliderDa0Min = document.getElementById('slider-da0min');
+      sliderDa0Min.min = b.da0RegrindSafeMin.toFixed(2);
+      sliderDa0Min.max = p.da0max.toFixed(2);
+      sliderDa0Min.value = p.da0min.toFixed(2);
+
+      document.getElementById('inp-deltab').value = data.deltaB.toFixed(2);
+      const x0NewStr = (n.x0 >= 0 ? '+' : '') + n.x0.toFixed(3);
+      const x0WornStr = (w.x0 >= 0 ? '+' : '') + w.x0.toFixed(3);
+      document.getElementById('badge-deltab-live').textContent = `Δb = ${data.deltaB.toFixed(2)} mm (x0: ${x0NewStr} → ${x0WornStr})`;
+
+      // 4) Live Derived Output Cards right underneath
+      document.getElementById('live-x0-range').textContent = `${x0NewStr} → ${x0WornStr}`;
+      document.getElementById('live-aw-range').textContent = `${n.aw.toFixed(2)} → ${w.aw.toFixed(2)} mm`;
+      document.getElementById('live-alphaw').textContent = n.lockup ? 'αw: KİLİTLİ' : `αw = ${n.alphaWDeg.toFixed(2)}° → ${w.alphaWDeg.toFixed(2)}°`;
+
+      const df2El = document.getElementById('live-df2cut');
+      df2El.textContent = `${n.df2Cut.toFixed(2)} mm`;
+      df2El.className = n.rootDeltaDia < -0.02
+        ? 'font-num text-xs sm:text-sm font-bold text-rose-400 mt-1'
+        : 'font-num text-xs sm:text-sm font-bold text-emerald-400 mt-1';
+      document.getElementById('live-df2req-sub').textContent = `Hedef: ${n.df2Req.toFixed(3)} mm`;
+
+      const tipReachEl = document.getElementById('live-tipreach');
+      const minTipMargin = Math.min(n.tipReachMargin, w.tipReachMargin);
+      tipReachEl.textContent = `${minTipMargin >= 0 ? '+' : ''}${minTipMargin.toFixed(2)} mm`;
+      tipReachEl.className = minTipMargin < 0.15
+        ? 'font-num text-xs sm:text-sm font-bold text-rose-400 mt-1'
+        : 'font-num text-xs sm:text-sm font-bold text-emerald-300 mt-1';
+      document.getElementById('live-tipreach-sub').textContent = minTipMargin >= 0.15
+        ? 'dc0,tip > dFf0 (Artılık Yok)'
+        : 'UYARI: Diş başında artılık!';
+
+      document.getElementById('live-mdk').textContent = `${n.MdK.toFixed(3)} mm`;
+      document.getElementById('live-s0-sub').textContent = `s0 = ${n.s0.toFixed(3)} mm`;
+
+      document.getElementById('live-alphag0').textContent = formatDegMinSec(data.alphaG0Deg);
+      document.getElementById('live-alphas0-sub').textContent = `αs0 = ${formatDegMinSec(data.alphaS0Deg)}`;
+    }
+
+    function renderDesignResults(data) {
+      const { stateNew: n, stateWorn: w, params } = data;
+
+      document.getElementById('disp-df2-req').textContent = `${n.df2Req.toFixed(3)} mm`;
+      document.getElementById('badge-sharpen-life').textContent = `Ömür Δb: ${data.deltaB.toFixed(2)} mm`;
+
+      const rows = [
+        { label: 'Çakı Diş Üstü Çapı (da0)', v1: `${n.da0.toFixed(2)} mm`, v2: `${w.da0.toFixed(2)} mm`, highlight: true },
+        { label: 'Türetilen Profil Kaydırma (x0)', v1: (n.x0 >= 0 ? '+' : '') + n.x0.toFixed(4), v2: (w.x0 >= 0 ? '+' : '') + w.x0.toFixed(4) },
+        { label: 'Çalışma Kavrama Açısı (αw)', v1: n.lockup ? 'KİLİTLİ' : `${n.alphaWDeg.toFixed(2)}°`, v2: w.lockup ? 'KİLİTLİ' : `${w.alphaWDeg.toFixed(2)}°` },
+        { label: 'Çalışma Eksen Mesafesi (aw)', v1: `${n.aw.toFixed(3)} mm`, v2: `${w.aw.toFixed(3)} mm`, highlight: true },
+        { label: 'Çakı Diş Dibi Çapı (df0)', v1: `${n.df0.toFixed(2)} mm`, v2: `${w.df0.toFixed(2)} mm` },
+        { label: 'Kesilen İş Diş Dibi (df2_cut)', v1: `${n.df2Cut.toFixed(2)} mm`, v2: `${w.df2Cut.toFixed(2)} mm`, warn: n.rootDeltaDia < -0.05 },
+        { label: 'Referans Diş Kalınlığı (s0)', v1: `${n.s0.toFixed(3)} mm`, v2: `${w.s0.toFixed(3)} mm` },
+        { label: `Pim Üzeri Ölçü (MdK, Ø${params.Dm0})`, v1: `${n.MdK.toFixed(3)} mm`, v2: `${w.MdK.toFixed(3)} mm`, highlight: true },
+        { label: `Baz Teğet (Wk0, k=${n.k0})`, v1: `${n.Wk0.toFixed(2)} mm`, v2: `${w.Wk0.toFixed(2)} mm` },
+        { label: 'Diş Ucu Kalınlığı (sa0, pr düşülmüş)', v1: `${n.sa0.toFixed(2)} mm`, v2: `${w.sa0.toFixed(2)} mm`, warn: !n.passTipThick || !w.passTipThick },
+        { label: 'Diş Başı İnvolüt Payı (dc0,tip - dFf0)', v1: `+${n.tipReachMargin.toFixed(2)} mm`, v2: `+${w.tipReachMargin.toFixed(2)} mm`, warn: !n.passTipProfileReach || !w.passTipProfileReach },
+        { label: 'Tepe-Kök Boşluğu (c0)', v1: `${n.c0.toFixed(2)} mm`, v2: `${w.c0.toFixed(2)} mm` },
+        { label: 'Göbek Et Kalınlığı ((df0-dB)/2)', v1: `${n.wallThickness.toFixed(2)} mm`, v2: `${w.wallThickness.toFixed(2)} mm` }
+      ];
+
+      const tbody = document.getElementById('results-tbody');
+      tbody.innerHTML = rows.map(r => `
+        <tr class="${r.highlight ? 'bg-slate-850/40' : ''}">
+          <td class="py-2.5 px-3 text-slate-300 font-medium">${r.label}</td>
+          <td class="py-2.5 px-3 font-num text-right font-semibold ${r.warn ? 'text-rose-400' : 'text-amber-300'}">${r.v1}</td>
+          <td class="py-2.5 px-3 font-num text-right font-semibold text-sky-300">${r.v2}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderDiagnostics(data) {
+      const { params, bounds, stateNew: n, stateWorn: w, deltaZ, commonDivisor } = data;
+      const cards = [];
+
+      // 1. Safe Tooth Difference Check (z2 - z0)
+      if (params.gearType === 'internal') {
+        const minSafeDz = params.alphaN >= 24.0 ? 12 : (params.alphaN >= 19.0 ? 15 : 22);
+        const idealMinDz = Math.round(0.35 * params.z2);
+        const dzStatus = deltaZ < minSafeDz ? 'fail' : (deltaZ < idealMinDz ? 'warn' : 'pass');
+        cards.push({
+          status: dzStatus,
+          title: '1. Güvenli Diş Farkı Kontrolü (Δz = z2 - z0)',
+          metric: `z2 - z0 = ${params.z2} - ${params.z0} = ${deltaZ} diş (Min Güvenli: ≥ ${minSafeDz})`,
+          desc: dzStatus === 'pass'
+            ? `Diş farkı (${deltaZ}) hem trochoid yuvarlanma çıkışında hem de dönüş stroğundaki radyal geri çekilmede güvenli boşluk sağlar.`
+            : dzStatus === 'warn'
+              ? `Diş farkı (${deltaZ}) mutlak alt sınırın üzerinde ancak ideal bandın (≥ ${idealMinDz}) altındadır; tezgah geri çekilme kamını doğrulayın.`
+              : `Diş farkı (${deltaZ}) yetersiz! İç dişli yanaklarında trochoid tıraşlama ve geri çekilme çarpması oluşur.`
+        });
+      } else {
+        cards.push({
+          status: n.lockup ? 'fail' : 'pass',
+          title: '1. Dış Dişli Kavrama & Eksen Mesafesi Kontrolü',
+          metric: `z2 + z0 = ${params.z2 + params.z0} (αw = ${n.alphaWDeg.toFixed(2)}°)`,
+          desc: 'Dış dişli eşleşmesinde içbükey trochoid girişimi oluşmaz; eksen mesafesi pozitif ve kararlıdır.'
+        });
+      }
+
+      // 2. Root Depth Reach Check (df2_cut vs df2_req)
+      const shortfallNew = -n.rootDeltaDia;
+      const rootStatus = shortfallNew > 0.02 ? 'fail' : (w.rootDeltaDia > 0.50 * params.m ? 'warn' : 'pass');
+      cards.push({
+        status: rootStatus,
+        title: '2. Tam Diş Dibi Erişim Kontrolü (df2,cut vs df2,req)',
+        metric: `Kesilen: ${n.df2Cut.toFixed(2)} mm | Hedef: ${n.df2Req.toFixed(2)} mm (Fark: ${n.rootDeltaDia >= 0 ? '+' : ''}${n.rootDeltaDia.toFixed(2)} mm)`,
+        desc: rootStatus === 'fail'
+          ? `ÜRETİM HATASI: Çakı diş dibine çapta ${shortfallNew.toFixed(2)} mm eksik iniyor! Sığ diş dibi Klingelnberg prob çarpmasına (00260022) ve eşleşen dişli temasına yol açar.`
+          : `Yeni ve bilenmiş çakı hedef diş dibi çapına (${n.df2Req.toFixed(2)} mm) eksiksiz erişim sağlıyor.`
+      });
+
+      // 3. Workpiece Tip Active Involute Reach (Prevents "Diş Başına Doğru Artılık")
+      const minTipMargin = Math.min(n.tipReachMargin, w.tipReachMargin);
+      const tipReachStatus = !n.passTipProfileReach || !w.passTipProfileReach ? 'fail' : (minTipMargin < 0.40 ? 'warn' : 'pass');
+      cards.push({
+        status: tipReachStatus,
+        title: '3. Diş Başı İnvolüt Ulaşımı (Artılık / Kademe Önleme)',
+        metric: `Temas Çapı dc0,tip: ${n.tipContactDiaCutter.toFixed(2)} mm | Çakı Form Çapı dFf0: ${n.dFf0.toFixed(2)} mm (Pay: ${minTipMargin >= 0 ? '+' : ''}${minTipMargin.toFixed(2)} mm)`,
+        desc: tipReachStatus === 'pass'
+          ? `Çakının gerçek involüt yanağı iş parçasının diş başına (da2 = ${params.da2.toFixed(2)} mm) kadar kesintisiz ulaşır; diş başında artılık/şişkinlik kalmaz.`
+          : `ÜRETİM HATASI: Çakı involüt yanağı iş parçası diş başına (da2) ulaşamıyor! Kök radyüsü diş başına doğru artılık/kademe bırakır.`
+      });
+
+      // 4. Cutter Tip Land Thickness (sa0 vs k_sa*m)
+      const minSa0 = Math.min(n.sa0, w.sa0);
+      const sa0Limit = bounds.wp.sa0MinReq;
+      const sa0Status = minSa0 < sa0Limit - 1e-5 ? 'fail' : (minSa0 < sa0Limit + 0.03 * params.m ? 'warn' : 'pass');
+      cards.push({
+        status: sa0Status,
+        title: `4. Çakı Diş Ucu Kalınlığı (sa0 vs ${params.kSa.toFixed(2)}·m)`,
+        metric: `Yeni: ${n.sa0.toFixed(2)} mm (${n.sa0Ratio.toFixed(3)}·m) | Bilenmiş: ${w.sa0.toFixed(2)} mm (${w.sa0Ratio.toFixed(3)}·m) | Min Sınır: ${sa0Limit.toFixed(2)} mm`,
+        desc: sa0Status === 'pass'
+          ? `Protuberans (pr = ${data.pr.toFixed(2)} mm) düşüldükten sonra hem yeni hem bilenmiş çakıda diş ucu kalınlığı ${sa0Limit.toFixed(2)} mm sınırının güvenli üzerindedir.`
+          : `Diş ucu kalınlığı minimum ${sa0Limit.toFixed(2)} mm (${params.kSa.toFixed(2)}·m) alt sınırının altında veya sınırında; uç kırılması riski!`
+      });
+
+      // 5. Protuberance Containment & Working Pressure Angle (Prevents Flank Hollowing "Oyuntu")
+      const minAlphaW = Math.min(n.alphaWDeg, w.alphaWDeg);
+      const minTroch = Math.min(n.trochoidClearance, w.trochoidClearance);
+      const protOk = n.passProtContainment && w.passProtContainment;
+      const trochStatus = n.lockup || !protOk || minAlphaW < 6.0 || minTroch < 0.15 ? 'fail' : (minAlphaW < 8.0 || minTroch < 0.5 ? 'warn' : 'pass');
+      cards.push({
+        status: trochStatus,
+        title: '5. Protuberans Sınırı (Oyuntu Önleme) & Trochoid Kontrolü',
+        metric: `αw = ${n.alphaWDeg.toFixed(2)}° → ${w.alphaWDeg.toFixed(2)}° | Trochoid: ${minTroch > 50 ? 'N/A' : minTroch.toFixed(2) + ' mm'} | Prot. Payı: +${n.protContainmentMargin.toFixed(2)} mm`,
+        desc: trochStatus === 'pass'
+          ? `Protuberans yalnızca aktif profil altında kalır (yanakta oyuntu yapmaz) ve trochoid boşluğu temiz geçiş sağlar.`
+          : `Protuberans aktif yanağa taşıyor (oyuntu riski) veya trochoid / αw girişim sınırında!`
+      });
+
+      // 6. Hunting Tooth Check (EBOB(z0, z2))
+      const huntingStatus = commonDivisor === 1 ? 'pass' : 'warn';
+      cards.push({
+        status: huntingStatus,
+        title: '6. Asal Diş Eşleşmesi (EBOB(z0, z2) — Hunting Tooth)',
+        metric: `EBOB(${params.z0}, ${params.z2}) = ${commonDivisor}`,
+        desc: huntingStatus === 'pass'
+          ? `z0=${params.z0} ve z2=${params.z2} aralarında asaldır. Her çakı dişi iş parçasının tüm dişlerini sırayla işleyerek bölme hatasını dağıtır.`
+          : `Ortak bölen (${commonDivisor}) mevcut. Mümkünse yıldızlı asal diş sayılarından birini (${bounds.huntingZ0List.slice(-4).reverse().join(', ')}) seçin.`
+      });
+
+      // 7. Bore Wall Thickness, Slenderness (F/d0) & Relief Angles
+      const minWall = Math.min(n.wallThickness, w.wallThickness);
+      const wallLimit = 1.2 * params.m;
+      const bodyStatus = minWall < wallLimit || n.slendernessRatio > 0.85 || params.alphaK < 4.5 ? 'fail' : (minWall < 1.5 * params.m || n.slendernessRatio > 0.65 || params.alphaK < 5.5 ? 'warn' : 'pass');
+      cards.push({
+        status: bodyStatus,
+        title: '7. Gövde Rijitliği (F/d0), Et Kalınlığı & Boşluk Açısı (αk)',
+        metric: `Et: ${minWall.toFixed(2)} mm | F/d0: ${n.slendernessRatio.toFixed(2)} | αk = ${params.alphaK.toFixed(1)}°`,
+        desc: bodyStatus === 'pass'
+          ? `Bağlama deliği (dB = ${params.dB} mm) etrafında yeterli gövde rijitliği, düşük F/d0 oranı ve αk = ${params.alphaK.toFixed(1)}° boşluk açısı tırlamayı önler.`
+          : `ÜRETİM RİSKİ: Düşük boşluk açısı (αk < 4.5°), ince gövde veya yüksek F/d0 esneme oranı tırlama (zig-zag) ve koniklik oluşturur!`
+      });
+
+      const container = document.getElementById('diagnostics-container');
+      container.innerHTML = cards.map(c => {
+        const styles = {
+          pass: { border: 'border-emerald-500/35', badgeBg: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30', label: 'UYGUN' },
+          warn: { border: 'border-amber-500/40', badgeBg: 'bg-amber-500/15 text-amber-300 border-amber-500/30', label: 'DİKKAT' },
+          fail: { border: 'border-rose-500/50', badgeBg: 'bg-rose-500/20 text-rose-300 border-rose-500/40', label: 'HATA / RİSK' }
+        }[c.status];
+
+        return `
+          <div class="bg-card border ${styles.border} rounded-2xl p-3.5 space-y-1.5 shadow">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-xs font-bold text-white leading-snug">${c.title}</h3>
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${styles.badgeBg} shrink-0">${styles.label}</span>
+            </div>
+            <div class="font-num text-xs font-semibold text-sky-400">${c.metric}</div>
+            <p class="text-xs text-slate-400 leading-relaxed">${c.desc}</p>
+          </div>
+        `;
+      }).join('');
+
+      const hasFail = cards.some(c => c.status === 'fail');
+      const hasWarn = cards.some(c => c.status === 'warn');
+      return hasFail ? 'fail' : (hasWarn ? 'warn' : 'pass');
+    }
+
+    function updateGlobalBadge(status) {
+      const pill = document.getElementById('global-status-pill');
+      const navBadge = document.getElementById('nav-kin-badge');
+
+      if (status === 'fail') {
+        pill.className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        pill.textContent = 'KİNEMATİK HATA TESPİT EDİLDİ';
+        navBadge.classList.remove('hidden');
+      } else if (status === 'warn') {
+        pill.className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        pill.textContent = 'SINIR DEĞER UYARISI';
+        navBadge.classList.remove('hidden');
+      } else {
+        pill.className = 'text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        pill.textContent = 'KİNEMATİK UYGUN';
+        navBadge.classList.add('hidden');
+      }
+    }
+
+    /* =========================================================================
+       5. INTERACTIVE HTML5 INVOLUTE MESHING CANVAS (WITH ALLOWED da0 ENVELOPE)
+       ========================================================================= */
+    function setSimState(state) {
+      simState = state;
+      const btnNew = document.getElementById('sim-state-new');
+      const btnWorn = document.getElementById('sim-state-worn');
+      if (state === 'new') {
+        btnNew.className = 'min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition';
+        btnWorn.className = 'min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+      } else {
+        btnWorn.className = 'min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-400 text-slate-950 transition';
+        btnNew.className = 'min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+      }
+      drawSimulationCanvas();
+    }
+
+    function updateSimControls() {
+      const zoom = parseFloat(document.getElementById('slider-zoom').value);
+      const roll = parseFloat(document.getElementById('slider-roll').value);
+      document.getElementById('lbl-zoom').textContent = `${zoom.toFixed(1)}x`;
+      document.getElementById('lbl-roll').textContent = `${roll.toFixed(1)}°`;
+      drawSimulationCanvas();
+    }
+
+    function buildInvoluteFlank(rb, rStart, rEnd, baseAngle, direction, steps = 24) {
+      const pts = [];
+      const rMin = Math.max(rb, Math.min(rStart, rEnd));
+      const rMax = Math.max(rStart, rEnd);
+      for (let i = 0; i <= steps; i++) {
+        const r = rMin + (rMax - rMin) * (i / steps);
+        const alpha = Math.acos(Math.min(1, rb / r));
+        const theta = baseAngle + direction * inv(alpha);
+        pts.push({ x: r * Math.cos(theta), y: r * Math.sin(theta) });
+      }
+      return pts;
+    }
+
+    function drawSimulationCanvas() {
+      const canvas = document.getElementById('gearCanvas');
+      const wrapper = document.getElementById('canvas-wrapper');
+      if (!canvas || !wrapper || !currentCalc) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+
+      ctx.fillStyle = '#070b14';
+      ctx.fillRect(0, 0, W, H);
+
+      // Grid
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.25)';
+      ctx.lineWidth = 1;
+      const gridStep = 24;
+      for (let gx = (W / 2) % gridStep; gx < W; gx += gridStep) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+      }
+      for (let gy = (H / 2) % gridStep; gy < H; gy += gridStep) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+      }
+
+      const { params, bounds } = currentCalc;
+      const st = simState === 'new' ? currentCalc.stateNew : currentCalc.stateWorn;
+
+      // Update HUD
+      document.getElementById('hud-aw').textContent = `${st.aw.toFixed(3)} mm`;
+      document.getElementById('hud-da0').textContent = `${st.da0.toFixed(2)} mm`;
+      document.getElementById('hud-band').textContent = `${bounds.da0AllowMin.toFixed(2)}..${bounds.da0AllowMax.toFixed(2)}`;
+      const rootHud = document.getElementById('hud-root-status');
+      if (st.rootDeltaDia < -0.05) {
+        rootHud.textContent = `Eksik Derinlik: ${Math.abs(st.rootDeltaDia / 2).toFixed(2)} mm (Radyal)`;
+        rootHud.className = 'text-rose-400 font-bold';
+      } else {
+        rootHud.textContent = `Kök Erişimi: TAM (${st.df2Cut.toFixed(2)} mm)`;
+        rootHud.className = 'text-emerald-400 font-semibold';
+      }
+
+      const zoom = parseFloat(document.getElementById('slider-zoom').value) || 3.8;
+      const rollDeg = parseFloat(document.getElementById('slider-roll').value) || 0;
+      const roll0Rad = rollDeg * DEG2RAD;
+      const roll2Rad = params.gearType === 'internal'
+        ? roll0Rad * (params.z0 / params.z2)
+        : -roll0Rad * (params.z0 / params.z2);
+
+      const baseScale = (Math.min(W, H) / (params.m * 16)) * (zoom / 3.8);
+      const meshPointWorldX = st.aw + st.da0 / 2 - params.hr * 0.45;
+
+      ctx.save();
+      ctx.translate(W / 2 - meshPointWorldX * baseScale, H / 2);
+      ctx.scale(baseScale, baseScale);
+
+      // 1. Draw Workpiece Gear (Centered at 0,0)
+      const r2Tip = params.da2 / 2;
+      const r2RootReq = st.df2Req / 2;
+      const rb2 = st.db2 / 2;
+      const pitch2 = (2 * Math.PI) / params.z2;
+
+      // Required root circle dashed guide
+      ctx.beginPath();
+      ctx.arc(0, 0, r2RootReq, -0.35, 0.35);
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 1.5 / baseScale;
+      ctx.setLineDash([4 / baseScale, 3 / baseScale]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const alphaNRad = params.alphaN * DEG2RAD;
+      const e2Pre = bounds.wp.e2Pre;
+      const halfSpaceBaseAngle2 = (e2Pre / st.d2) - inv(alphaNRad);
+
+      ctx.beginPath();
+      const teethRange2 = Math.min(8, Math.floor(params.z2 / 2));
+      for (let k = -teethRange2; k <= teethRange2; k++) {
+        const spaceCenter = k * pitch2 + roll2Rad;
+        const leftFlankBase = spaceCenter - halfSpaceBaseAngle2;
+        const rightFlankBase = spaceCenter + halfSpaceBaseAngle2;
+
+        if (params.gearType === 'internal') {
+          const rStart = Math.max(rb2, r2Tip);
+          const rEnd = r2RootReq;
+          const leftPts = buildInvoluteFlank(rb2, rStart, rEnd, leftFlankBase, -1, 20);
+          const rightPts = buildInvoluteFlank(rb2, rEnd, rStart, rightFlankBase, 1, 20);
+
+          if (k === -teethRange2) ctx.moveTo(leftPts[0].x, leftPts[0].y);
+          else ctx.lineTo(leftPts[0].x, leftPts[0].y);
+          leftPts.forEach(pt => ctx.lineTo(pt.x, pt.y));
+          rightPts.forEach(pt => ctx.lineTo(pt.x, pt.y));
+        } else {
+          const halfToothBaseAngle2 = (Math.PI / params.z2) - halfSpaceBaseAngle2;
+          const toothCenter = k * pitch2 + roll2Rad + pitch2 / 2;
+          const leftFlank = buildInvoluteFlank(rb2, r2RootReq, r2Tip, toothCenter - halfToothBaseAngle2, 1, 20);
+          const rightFlank = buildInvoluteFlank(rb2, r2Tip, r2RootReq, toothCenter + halfToothBaseAngle2, -1, 20);
+          if (k === -teethRange2) ctx.moveTo(leftFlank[0].x, leftFlank[0].y);
+          else ctx.lineTo(leftFlank[0].x, leftFlank[0].y);
+          leftFlank.forEach(pt => ctx.lineTo(pt.x, pt.y));
+          rightFlank.forEach(pt => ctx.lineTo(pt.x, pt.y));
+        }
+      }
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.2 / baseScale;
+      ctx.stroke();
+
+      // 2. Draw Gear Shaping Cutter (Centered at x = aw, y = 0)
+      ctx.save();
+      ctx.translate(st.aw, 0);
+
+      // Draw Allowed da0 Envelope Band [da0AllowMin .. da0AllowMax]
+      const rAllowMin = bounds.da0AllowMin / 2;
+      const rAllowMax = bounds.da0AllowMax / 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, rAllowMax, -0.35, 0.35, false);
+      ctx.arc(0, 0, rAllowMin, 0.35, -0.35, true);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.65)';
+      ctx.lineWidth = 1.2 / baseScale;
+      ctx.setLineDash([3 / baseScale, 3 / baseScale]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const r0Tip = st.da0 / 2;
+      const r0Root = st.df0 / 2;
+      const rb0 = st.db0 / 2;
+      const pitch0 = (2 * Math.PI) / params.z0;
+      const halfToothBaseAngle0 = (st.s0 / st.d0) + inv(alphaNRad);
+
+      ctx.beginPath();
+      const teethRange0 = Math.min(7, Math.floor(params.z0 / 2));
+      for (let k = -teethRange0; k <= teethRange0; k++) {
+        const toothCenter = k * pitch0 + roll0Rad;
+        const leftBase = toothCenter - halfToothBaseAngle0;
+        const rightBase = toothCenter + halfToothBaseAngle0;
+
+        const leftFlank = buildInvoluteFlank(rb0, r0Root, r0Tip, leftBase, 1, 22);
+        const rightFlank = buildInvoluteFlank(rb0, r0Tip, r0Root, rightBase, -1, 22);
+
+        if (k === -teethRange0) ctx.moveTo(leftFlank[0].x, leftFlank[0].y);
+        else ctx.lineTo(leftFlank[0].x, leftFlank[0].y);
+        leftFlank.forEach(pt => ctx.lineTo(pt.x, pt.y));
+        const tipA1 = Math.atan2(leftFlank[leftFlank.length - 1].y, leftFlank[leftFlank.length - 1].x);
+        const tipA2 = Math.atan2(rightFlank[0].y, rightFlank[0].x);
+        ctx.arc(0, 0, r0Tip, tipA1, tipA2, false);
+        rightFlank.forEach(pt => ctx.lineTo(pt.x, pt.y));
+      }
+
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+      ctx.fill();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.2 / baseScale;
+      ctx.stroke();
+
+      // Highlight shortfall gap if cutter fails to reach root
+      if (st.rootDeltaDia < -0.05) {
+        ctx.beginPath();
+        ctx.moveTo(r0Tip, -params.m * 0.4);
+        ctx.lineTo(r0Tip + Math.abs(st.rootDeltaDia / 2), -params.m * 0.4);
+        ctx.moveTo(r0Tip, params.m * 0.4);
+        ctx.lineTo(r0Tip + Math.abs(st.rootDeltaDia / 2), params.m * 0.4);
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2.5 / baseScale;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    /* =========================================================================
+       6. MANUFACTURING SHEET & OFFLINE STORAGE
+       ========================================================================= */
+    function buildSpecText(data) {
+      const { params: p, bounds: b, stateNew: n, stateWorn: w } = data;
+      const typeLabel = p.gearType === 'internal' ? 'İÇ DÜZ DİŞLİ (INTERNAL SPUR)' : 'DIŞ DÜZ DİŞLİ (EXTERNAL SPUR)';
+      return [
+        `====================================================`,
+        `  GEARSHAPER PRO — DIN 1829 ÇAKI İMALAT KARTI`,
+        `====================================================`,
+        `OPERASYON TİPİ      : ${typeLabel} (Taşlama Öncesi)`,
+        `NORMAL MODÜL (m)    : ${p.m.toFixed(3)} mm`,
+        `KAVRAMA AÇISI (αn)  : ${p.alphaN.toFixed(2)}°`,
+        `İŞ PARÇASI (z2 / x2): ${p.z2} diş / ${p.x2.toFixed(4)}`,
+        `İŞ ÇAPLARI (da2/df2): ${p.da2.toFixed(3)} / ${n.df2Req.toFixed(3)} mm`,
+        `TAŞLAMA PAYI (q)    : ${p.q.toFixed(2)} mm (Tek yanak)`,
+        `----------------------------------------------------`,
+        `ÇAKI DİŞ SAYISI (z0): ${p.z0} diş (İzinli: ${b.z0Min}..${b.z0Max}, EBOB=${data.commonDivisor})`,
+        `TAKSİMAT / TEMEL    : d0 = ${n.d0.toFixed(3)} mm | db0 = ${n.db0.toFixed(3)} mm`,
+        `İZİNLİ da0 ARALIĞI  : ${b.da0AllowMin.toFixed(2)} ... ${b.da0AllowMax.toFixed(2)} mm`,
+        `ÇAKI DIŞ ÇAPI (da0) : Yeni ${n.da0.toFixed(2)} mm -> Bilenmiş ${w.da0.toFixed(2)} mm`,
+        `PROFİL KAYDIRMA     : Yeni ${(n.x0 >= 0 ? '+' : '') + n.x0.toFixed(4)} -> Bilenmiş ${(w.x0 >= 0 ? '+' : '') + w.x0.toFixed(4)}`,
+        `ÇAKI DİŞ DİBİ (df0) : Yeni ${n.df0.toFixed(2)} mm -> Bilenmiş ${w.df0.toFixed(2)} mm`,
+        `EKSEN MESAFESİ (aw) : Yeni ${n.aw.toFixed(3)} mm -> Bilenmiş ${w.aw.toFixed(3)} mm`,
+        `DİŞ KALINLIĞI (s0)  : Yeni ${n.s0.toFixed(3)} mm -> Bilenmiş ${w.s0.toFixed(3)} mm`,
+        `DİŞ UCU KALIN. (sa0): Yeni ${n.sa0.toFixed(2)} mm -> Bilenmiş ${w.sa0.toFixed(2)} mm`,
+        `PİM ÖLÇÜSÜ (MdK)    : Ø${p.Dm0.toFixed(2)} pim -> ${n.MdK.toFixed(3)} / ${w.MdK.toFixed(3)} mm`,
+        `BAZ TEĞET (Wk0)     : k0=${n.k0} diş -> ${n.Wk0.toFixed(2)} / ${w.Wk0.toFixed(2)} mm`,
+        `----------------------------------------------------`,
+        `TALAŞ / BOŞLUK AÇISI: γ = ${p.gamma.toFixed(1)}° | αk = ${p.alphaK.toFixed(1)}°`,
+        `YANAK PROFİL (αg0)  : ${formatDegMinSec(data.alphaG0Deg)}`,
+        `YANAK BOŞLUK (αs0)  : ${formatDegMinSec(data.alphaS0Deg)}`,
+        `BİLEME ÖMRÜ (Δb)    : ${data.deltaB.toFixed(2)} mm`,
+        `PROTUBERANS         : pr = ${data.pr.toFixed(2)} mm | hpr0 = ${data.hpr0.toFixed(2)} mm (12°)`,
+        `BAĞLAMA DELİĞİ (dB) : ${p.dB.toFixed(2)} mm (Et kal.: ${n.wallThickness.toFixed(2)} mm)`,
+        `====================================================`
+      ].join('\n');
+    }
+
+    function renderSpecSheet(data) {
+      document.getElementById('spec-sheet-preview').textContent = buildSpecText(data);
+    }
+
+    function copySpecSheet() {
+      const text = buildSpecText(currentCalc);
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('İmalat kartı panoya kopyalandı');
+      } catch (e) {
+        showToast('Kopyalama başarısız oldu');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function downloadJsonSpec() {
+      const blob = new Blob([JSON.stringify(currentCalc, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `GearShaper_M${currentCalc.params.m}_Z${currentCalc.params.z2}_CutterZ${currentCalc.params.z0}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON veri dosyası indirildi');
+    }
+
+    function downloadStandaloneHtml() {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'GearShaper_Pro_iOS.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Çevrimdışı HTML dosyası indirildi');
+    }
+
+    function getSavedJobs() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCurrentJob() {
+      const nameInput = document.getElementById('inp-saveName');
+      const params = readInputs();
+      const title = nameInput.value.trim() || `M${params.m} Z${params.z2} -> Çakı Z${params.z0} (Ø${params.da0max.toFixed(1)})`;
+      const jobs = getSavedJobs();
+      jobs.unshift({
+        id: Date.now(),
+        title,
+        date: new Date().toLocaleDateString('tr-TR'),
+        params
+      });
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs.slice(0, 20)));
+        nameInput.value = '';
+        renderSavedJobs();
+        showToast('Reçete cihaza kaydedildi');
+      } catch {
+        showToast('Hafıza dolu veya erişilemiyor');
+      }
+    }
+
+    function loadSavedJob(id) {
+      const jobs = getSavedJobs();
+      const found = jobs.find(j => j.id === id);
+      if (!found) return;
+      writeInputs(found.params);
+      enforceBoundsAndRecalculate(true);
+      switchTab('tasarim');
+      showToast(`"${found.title}" yüklendi`);
+    }
+
+    function deleteSavedJob(id) {
+      const jobs = getSavedJobs().filter(j => j.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
+      renderSavedJobs();
+      showToast('Kayıtlı reçete silindi');
+    }
+
+    function renderSavedJobs() {
+      const listEl = document.getElementById('saved-jobs-list');
+      if (!listEl) return;
+      const jobs = getSavedJobs();
+      if (jobs.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-500 py-2">Henüz kayıtlı reçete yok. Mevcut tasarımı yukarıdan kaydedebilirsiniz.</p>`;
+        return;
+      }
+      listEl.innerHTML = jobs.map(j => `
+        <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-xl px-3 py-2.5">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-white truncate">${j.title}</div>
+            <div class="text-[10px] font-mono text-slate-400 mt-0.5">${j.date} • m=${j.params.m} • z2=${j.params.z2} • z0=${j.params.z0}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="loadSavedJob(${j.id})" class="min-h-[36px] px-3 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/35 text-xs font-semibold hover:bg-sky-500/25 transition">
+              Yükle
+            </button>
+            <button type="button" onclick="deleteSavedJob(${j.id})" class="min-h-[36px] px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/35 text-xs font-semibold hover:bg-rose-500/25 transition">
+              Sil
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.remove('active');
+      });
+      const targetPanel = document.getElementById(`tab-${tabId}`);
+      if (targetPanel) targetPanel.classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('text-amber-400');
+        btn.classList.add('text-slate-400');
+      });
+      const activeBtn = document.getElementById(`nav-${tabId}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-400');
+        activeBtn.classList.add('text-amber-400');
+      }
+
+      if (tabId === 'simulasyon') {
+        requestAnimationFrame(() => drawSimulationCanvas());
+      }
+    }
+
+    function openIosModal() {
+      const modal = document.getElementById('ios-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeIosModal() {
+      const modal = document.getElementById('ios-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /* =========================================================================
+       7. SHOP-FLOOR EXISTING CUTTER DEFECT AUDIT (Mevcut Takımı Denetle)
+       ========================================================================= */
+    function openAuditModal() {
+      const modal = document.getElementById('audit-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      runShopFloorAudit();
+    }
+
+    function closeAuditModal() {
+      const modal = document.getElementById('audit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function loadFaultyAuditExample() {
+      document.getElementById('aud-z0').value = 18;
+      document.getElementById('aud-da0').value = '131.40';
+      document.getElementById('aud-x0').value = '-0.287';
+      document.getElementById('aud-alphaK').value = '1.5';
+      document.getElementById('aud-height').value = '14.0';
+      document.getElementById('aud-dB').value = '44.45';
+      runShopFloorAudit();
+    }
+
+    function runShopFloorAudit() {
+      const baseParams = readInputs();
+      const audZ0 = Math.max(10, parseInt(document.getElementById('aud-z0').value, 10) || 18);
+      const audDa0 = Math.max(20, parseFloat(document.getElementById('aud-da0').value) || 131.4);
+      const audX0 = parseFloat(document.getElementById('aud-x0').value) || 0;
+      const audAlphaK = Math.max(0.5, parseFloat(document.getElementById('aud-alphaK').value) || 1.5);
+      const audHeight = Math.max(2, parseFloat(document.getElementById('aud-height').value) || 14.0);
+      const audDB = Math.max(5, parseFloat(document.getElementById('aud-dB').value) || 44.45);
+
+      const auditParams = {
+        ...baseParams,
+        z0: audZ0,
+        da0max: audDa0,
+        da0min: audDa0,
+        alphaK: audAlphaK,
+        dB: audDB
+      };
+
+      const wp = computeWorkpiecePreGrind(auditParams);
+      const ev = evaluateCandidateDa0(auditParams, wp, audZ0, audDa0, audX0);
+
+      const issues = [];
+      if (!ev.passFullRootReach) {
+        const diff = Math.abs(ev.rootDeltaDia);
+        if (ev.rootDeltaDia < -0.02) {
+          issues.push(`KÖK DERİNLİĞİ EKSİK: Kesilen diş dibi ${ev.df2Cut.toFixed(2)} mm, hedef ${ev.df2Req.toFixed(2)} mm (çapta ${diff.toFixed(2)} mm sığ!). Klingelnberg prob çarpması (00260022) ve montaj çarpması oluşur.`);
+        } else {
+          issues.push(`AŞIRI DİŞ DİBİ OYMA: Kesilen diş dibi ${ev.df2Cut.toFixed(2)} mm, hedeften ${diff.toFixed(2)} mm fazla.`);
+        }
+      }
+      if (!ev.passTipProfileReach) {
+        issues.push(`DİŞ BAŞINDA ARTILIK RİSKİ: Çakı involüt yanağı iş parçasının diş başına (da2 = ${auditParams.da2.toFixed(2)} mm) ulaşamıyor (dc0,tip=${ev.tipContactDiaCutter.toFixed(2)} < dFf0=${ev.dFf0.toFixed(2)} mm).`);
+      }
+      if (!ev.passTipThick) {
+        issues.push(`DİŞ UCU SİVRİLMESİ / KIRILMA RİSKİ: Uç kalınlığı sa0 = ${ev.sa0.toFixed(2)} mm < ${wp.sa0MinReq.toFixed(2)} mm (${auditParams.kSa.toFixed(2)}·m).`);
+      }
+      if (!ev.passReliefAngles) {
+        issues.push(`DÜŞÜK BOŞLUK AÇISI (TIRLAMAYA YOL AÇAR): αk = ${audAlphaK.toFixed(1)}° < 4.5°! F = ${auditParams.F} mm genişlikte sürtünme, oyuntu ve zig-zag dalgalar oluşur.`);
+      }
+      if (ev.slendernessRatio > 0.85) {
+        issues.push(`YETERSİZ ÇAKI RİJİTLİĞİ: F / d0 = ${ev.slendernessRatio.toFixed(2)} > 0.85 (d0 = ${ev.d0.toFixed(1)} mm çok küçük). Ağır pasoda takım esner ve profil eğimi bozulur.`);
+      }
+      if (audHeight < 18.0) {
+        issues.push(`TÜKENMİŞ TAKIM YÜKSEKLİĞİ: Kalan yükseklik ${audHeight.toFixed(1)} mm (< 18 mm); sıkma rijitliği ve bileme ömrü bitmiş.`);
+      }
+      if (!ev.passAlphaWAndTroch) {
+        issues.push(`TROCHOID / KAVRAMA AÇISI GİRİŞİMİ: αw = ${ev.alphaWDeg.toFixed(2)}° veya trochoid boşluğu (${ev.trochoidClearance.toFixed(2)} mm) güvensiz.`);
+      }
+
+      const box = document.getElementById('audit-result-box');
+      if (issues.length === 0) {
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+            <span class="text-xs font-bold text-emerald-400">DENETİM SONUCU: ÜRETİME UYGUN</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">HATA YOK</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300">
+            <div>Kesilen df2: <span class="text-emerald-400 font-bold">${ev.df2Cut.toFixed(2)} mm</span></div>
+            <div>Eksen aw: <span class="text-sky-400 font-bold">${ev.aw.toFixed(3)} mm</span></div>
+            <div>Uç sa0: <span class="text-amber-300 font-bold">${ev.sa0.toFixed(2)} mm</span></div>
+            <div>Baş Payı: <span class="text-emerald-300 font-bold">+${ev.tipReachMargin.toFixed(2)} mm</span></div>
+          </div>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-rose-500/30">
+            <span class="text-xs font-bold text-rose-400">TEZGAHA BAĞLAMAYIN (${issues.length} ÜRETİM HATASI)</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">RED / HURDA RİSKİ</span>
+          </div>
+          <ul class="space-y-1.5 text-[11px] text-rose-200 list-disc pl-4">
+            ${issues.map(msg => `<li class="leading-snug">${msg}</li>`).join('')}
+          </ul>
+        `;
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-msg').textContent = msg;
+      box.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('opacity-0'), 2200);
+    }
+
+    /**
+     * Generates a crisp 180x180 PNG Apple Touch Icon via offscreen Canvas
+     * so iOS Safari Home Screen bookmarks get a sharp native-style icon.
+     */
+    function generateIosPngIcon() {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 180;
+        c.height = 180;
+        const ctx = c.getContext('2d');
+
+        // Background gradient
+        const grad = ctx.createLinearGradient(0, 0, 180, 180);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 180, 180);
+
+        // Outer gear teeth ring
+        ctx.save();
+        ctx.translate(90, 90);
+        const teeth = 16;
+        ctx.beginPath();
+        for (let i = 0; i < teeth; i++) {
+          const a1 = (i / teeth) * Math.PI * 2;
+          const a2 = ((i + 0.45) / teeth) * Math.PI * 2;
+          const a3 = ((i + 0.55) / teeth) * Math.PI * 2;
+          const a4 = ((i + 0.95) / teeth) * Math.PI * 2;
+          if (i === 0) ctx.moveTo(Math.cos(a1) * 64, Math.sin(a1) * 64);
+          else ctx.lineTo(Math.cos(a1) * 64, Math.sin(a1) * 64);
+          ctx.lineTo(Math.cos(a2) * 64, Math.sin(a2) * 64);
+          ctx.lineTo(Math.cos(a3) * 52, Math.sin(a3) * 52);
+          ctx.lineTo(Math.cos(a4) * 52, Math.sin(a4) * 52);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Inner pitch circle & bore
+        ctx.beginPath();
+        ctx.arc(0, 0, 36, 0, Math.PI * 2);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fill();
+        ctx.restore();
+
+        const pngDataUrl = c.toDataURL('image/png');
+        const touchLink = document.getElementById('apple-touch-icon');
+        if (touchLink) touchLink.href = pngDataUrl;
+
+        const manifestObj = {
+          name: 'GearShaper Pro — Vargel Çakısı Tasarım',
+          short_name: 'GearShaper Pro',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#0b1120',
+          theme_color: '#0b1120',
+          icons: [{ src: pngDataUrl, sizes: '180x180', type: 'image/png' }]
+        };
+        const manifestLink = document.getElementById('app-manifest');
+        if (manifestLink) {
+          manifestLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
+        }
+      } catch (e) {
+        console.warn('Icon generation fallback used:', e);
+      }
+    }
+
+    function registerOfflineServiceWorker() {
+      try {
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+          const swCode = `
+            const CACHE_NAME = 'gearshaper-pro-v3';
+            self.addEventListener('install', (e) => {
+              self.skipWaiting();
+            });
+            self.addEventListener('activate', (e) => {
+              e.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', (e) => {
+              e.respondWith(
+                caches.match(e.request).then((cached) => cached || fetch(e.request).then((resp) => {
+                  const copy = resp.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+                  return resp;
+                }).catch(() => cached))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+      } catch (e) {
+        console.warn('Service Worker fallback:', e);
+      }
+    }
+
+    // Initialize App on Load
+    window.addEventListener('load', () => {
+      generateIosPngIcon();
+      registerOfflineServiceWorker();
+      renderSavedJobs();
+      enforceBoundsAndRecalculate(false);
+    });
+
+    window.addEventListener('resize', () => {
+      if (document.getElementById('tab-simulasyon').classList.contains('active')) {
+        drawSimulationCanvas();
+      }
+    });
+  </script>
+</body>
+</html>
